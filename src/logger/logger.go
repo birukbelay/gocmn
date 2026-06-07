@@ -38,51 +38,34 @@ type KV struct {
 
 // LogTrace logs only value with color
 func LogTrace(name string, output interface{}) {
-	coloredName := string(ColorCyan) + name + string(ColorReset)
-	coloredOutput := string(ColorBlue) + fmt.Sprintf("=| %v", output) + string(ColorReset)
-	// PrintUi("=", 40, false)
-	// colorizeSameLine(ColorGreen, name)
-	// o := fmt.Sprintf("=| %v", output)
-	// colorize(ColorRed, o)
+	coloredMsg := string(ColorCyan) + name + string(ColorReset) + " " + string(ColorBlue) + fmt.Sprintf("=| %v", output) + string(ColorReset)
 	pc := make([]uintptr, 15)
 	n := runtime.Callers(2, pc)
 	frames := runtime.CallersFrames(pc[:n])
 	frame, _ := frames.Next()
-	slog.Info(coloredName, slog.String("val", coloredOutput), slog.String("file", fmt.Sprintf("%s:%d", frame.File, frame.Line)))
-	// PrintUi("=", 40, false)
+	slog.Info(coloredMsg, slog.String("file", fmt.Sprintf("%s:%d", frame.File, frame.Line)))
 
 }
 
 // LogTraceN  allows caller number to be specified
 func LogTraceN(name string, output interface{}, num int) {
-	coloredName := string(ColorCyan) + name + string(ColorReset)
-	coloredOutput := string(ColorBlue) + fmt.Sprintf("=| %v", output) + string(ColorReset)
-	// PrintUi("=", 40, false)
-	// colorizeSameLine(ColorGreen, name)
-	// o := fmt.Sprintf("=| %v", output)
-	// colorize(ColorRed, o)
+	coloredMsg := string(ColorCyan) + name + string(ColorReset) + " " + string(ColorBlue) + fmt.Sprintf("=| %v", output) + string(ColorReset)
 	pc := make([]uintptr, 15)
 	n := runtime.Callers(num, pc)
 	frames := runtime.CallersFrames(pc[:n])
 	frame, _ := frames.Next()
-	slog.Info(coloredName, slog.String("val", coloredOutput), slog.String("file", fmt.Sprintf("%s:%d", frame.File, frame.Line)))
-	// PrintUi("=", 40, false)
+	slog.Info(coloredMsg, slog.String("file", fmt.Sprintf("%s:%d", frame.File, frame.Line)))
 
 }
 
 // LogTraceR logs & return file & funciton Name
 func LogTraceR(name string, output interface{}, num int) (file, function string) {
-	coloredName := string(ColorCyan) + name + string(ColorReset)
-	coloredOutput := string(ColorBlue) + fmt.Sprintf("=| %v", output) + string(ColorReset)
-	// PrintUi("=", 40, false)
-	// colorizeSameLine(ColorGreen, name)
-	// o := fmt.Sprintf("=| %v", output)
-	// colorize(ColorRed, o)
+	coloredMsg := string(ColorCyan) + name + string(ColorReset) + " " + string(ColorBlue) + fmt.Sprintf("=| %v", output) + string(ColorReset)
 	pc := make([]uintptr, 15)
 	n := runtime.Callers(num, pc)
 	frames := runtime.CallersFrames(pc[:n])
 	frame, _ := frames.Next()
-	slog.Info(coloredName, slog.String("val", coloredOutput), slog.String("file", fmt.Sprintf("%s:%d", frame.File, frame.Line)))
+	slog.Info(coloredMsg, slog.String("file", fmt.Sprintf("%s:%d", frame.File, frame.Line)))
 
 	fileName := filepath.Base(frame.File)
 	functionName := filepath.Base(frame.Function)
@@ -90,7 +73,7 @@ func LogTraceR(name string, output interface{}, num int) (file, function string)
 
 }
 
-// LogColor allows color of logs to be specified
+// LogColor allows color of logs to be specified: kept this for to see what it looked like
 func LogColor(name string, output interface{}, color Color) {
 	coloredName := string(ColorGreen) + name + string(ColorReset)
 	coloredOutput := string(color) + fmt.Sprintf("=| %v", output) + string(ColorReset)

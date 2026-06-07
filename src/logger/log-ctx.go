@@ -39,16 +39,15 @@ func InfoCtx(ctx context.Context, name string, output any, opt *Opt) {
 	frames := runtime.CallersFrames(pc[:n])
 	frame, _ := frames.Next()
 
-	coloredName := keyColor.S() + name + string(ColorReset)
-	coloredOutput := valColor.S() + fmt.Sprintf("=| %v", output) + string(ColorReset)
+	coloredMsg := keyColor.S() + name + string(ColorReset) + " " + valColor.S() + fmt.Sprintf("=| %v", output) + string(ColorReset)
 
 	var slogArgs []any
-	slogArgs = append(slogArgs, slog.String("val", coloredOutput), slog.String("file", fmt.Sprintf("%s:%d", frame.File, frame.Line)))
+	slogArgs = append(slogArgs, slog.String("file", fmt.Sprintf("%s:%d", frame.File, frame.Line)))
 	if opt != nil && len(opt.Args) > 0 {
 		slogArgs = append(slogArgs, opt.Args)
 	}
 
-	slog.InfoContext(ctx, coloredName, slogArgs...)
+	slog.InfoContext(ctx, coloredMsg, slogArgs...)
 }
 
 // ErrorCtx logs error with context
@@ -59,16 +58,15 @@ func ErrorCtx(ctx context.Context, name string, output any, opt *Opt) {
 	frames := runtime.CallersFrames(pc[:n])
 	frame, _ := frames.Next()
 
-	coloredName := keyColor.S() + name + string(ColorReset)
-	coloredOutput := valColor.S() + fmt.Sprintf("=| %v", output) + string(ColorReset)
+	coloredMsg := keyColor.S() + name + string(ColorReset) + " " + valColor.S() + fmt.Sprintf("=| %v", output) + string(ColorReset)
 
 	var slogArgs []any
-	slogArgs = append(slogArgs, slog.String("val", coloredOutput), slog.String("file", fmt.Sprintf("%s:%d", frame.File, frame.Line)))
+	slogArgs = append(slogArgs, slog.String("file", fmt.Sprintf("%s:%d", frame.File, frame.Line)))
 	if opt != nil && len(opt.Args) > 0 {
 		slogArgs = append(slogArgs, opt.Args)
 	}
 
-	slog.ErrorContext(ctx, coloredName, slogArgs...)
+	slog.ErrorContext(ctx, coloredMsg, slogArgs...)
 
 }
 
@@ -80,16 +78,15 @@ func WarnCtx(ctx context.Context, name string, output any, opt *Opt) {
 	frames := runtime.CallersFrames(pc[:n])
 	frame, _ := frames.Next()
 
-	coloredName := keyColor.S() + name + string(ColorReset)
-	coloredOutput := valColor.S() + fmt.Sprintf("=| %v", output) + string(ColorReset)
+	coloredMsg := keyColor.S() + name + string(ColorReset) + " " + valColor.S() + fmt.Sprintf("=| %v", output) + string(ColorReset)
 
 	var slogArgs []any
-	slogArgs = append(slogArgs, slog.String("val", coloredOutput), slog.String("file", fmt.Sprintf("%s:%d", frame.File, frame.Line)))
+	slogArgs = append(slogArgs, slog.String("file", fmt.Sprintf("%s:%d", frame.File, frame.Line)))
 	if opt != nil && len(opt.Args) > 0 {
 		slogArgs = append(slogArgs, opt.Args)
 	}
 
-	slog.WarnContext(ctx, coloredName, slogArgs...)
+	slog.WarnContext(ctx, coloredMsg, slogArgs...)
 
 }
 
