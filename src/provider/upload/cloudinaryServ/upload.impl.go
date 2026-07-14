@@ -2,8 +2,10 @@ package cloudinaryServ
 
 import (
 	"context"
+	"fmt"
 	"mime/multipart"
 	"path/filepath"
+	"time"
 
 	"github.com/cloudinary/cloudinary-go/v2"
 	"github.com/cloudinary/cloudinary-go/v2/api/uploader"
@@ -93,3 +95,16 @@ func (u *CloudinaryUpload) DeleteFileWithName(fileName string) error {
 	}
 	return nil
 }
+
+func (u *CloudinaryUpload) GetPresignedUploadURL(key string, contentType string, expiry time.Duration) (string, error) {
+	return "", fmt.Errorf("GetPresignedUploadURL not supported for cloudinary")
+}
+
+func (u *CloudinaryUpload) GetPresignedDownloadURL(key string, expiry time.Duration) (string, error) {
+	return "", fmt.Errorf("GetPresignedDownloadURL not supported for cloudinary")
+}
+
+func (u *CloudinaryUpload) CheckFileExists(key string) (bool, *upload.FileMetadata, error) {
+	return false, nil, fmt.Errorf("CheckFileExists not supported for cloudinary")
+}
+

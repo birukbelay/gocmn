@@ -2,8 +2,10 @@ package firebaseUpload
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"mime/multipart"
+	"time"
 
 	"cloud.google.com/go/storage"
 	firebase "firebase.google.com/go/v4"
@@ -126,3 +128,28 @@ func (f *FirebaseUpload) DeleteFileWithName(fileName string) error {
 
 	return f.bucket.Object(fileName).Delete(ctx)
 }
+
+func (f *FirebaseUpload) GetPresignedUploadURL(key string, contentType string, expiry time.Duration) (string, error) {
+	return "", fmt.Errorf("GetPresignedUploadURL not supported for firebase upload provider")
+}
+
+func (f *FirebaseUpload) GetPresignedDownloadURL(key string, expiry time.Duration) (string, error) {
+	return "", fmt.Errorf("GetPresignedDownloadURL not supported for firebase upload provider")
+}
+
+func (f *FirebaseUpload) CheckFileExists(key string) (bool, *upload.FileMetadata, error) {
+	ctx := context.Background()
+	attrs, err := f.bucket.Object(key).Attrs(ctx)
+	if err != nil {
+		if err == storage.ErrObjectNotExist {
+			return false, nil, nil
+		}
+		return false, nil, err
+	}
+	meta := &upload.FileMetadata{
+		Size: attrs.Size,
+		ETag: attrs.Etag,
+	}
+	return true, meta, nil
+}
+
