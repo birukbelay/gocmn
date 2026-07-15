@@ -7,14 +7,13 @@ import (
 	"github.com/birukbelay/gocmn/src/provider/email"
 )
 
-
 // SendEmail sends an email using Gmail SMTP
-func (h *SmtpSender) SendEmailT(fields email.EmailFields, body string) error {
+func (sSender *SmtpSender) SendEmailT(fields email.EmailFields, body string) error {
 
 	// Set up SMTP server configuration
 	// smtpHost := "smtp.gmail.com"
 	// smtpPort := "587"
-	auth := smtp.PlainAuth("", fields.From, h.Password, h.Host)
+	auth := smtp.PlainAuth("", fields.From, sSender.Password, sSender.Host)
 
 	// Create the email message
 	headers := make(map[string]string)
@@ -27,14 +26,17 @@ func (h *SmtpSender) SendEmailT(fields email.EmailFields, body string) error {
 	// Build the message
 	var msg bytes.Buffer
 	for k, v := range headers {
-		msg.WriteString(k + ": " + v + "\r\n")
+		msg.WriteString(k)
+		msg.WriteString(": ")
+		msg.WriteString(v)
+		msg.WriteString("\r\n")
 	}
 	msg.WriteString("\r\n")
 	msg.WriteString(body)
 
 	// Send the email
 	err := smtp.SendMail(
-		h.Host+":"+h.Port,
+		sSender.Host+":"+sSender.Port,
 		auth,
 		fields.From,
 		[]string{fields.To},

@@ -5,12 +5,33 @@ type EmailFields struct {
 	HtmlPath string
 	Subject  string
 	From     string
+	//used on batch sending
+	Body string
 }
 
-type EmailSender interface {
+type BulkEmailFields struct {
+	To       string
+	HtmlPath string
+	Subject  string
+	//used on batch sending
+	TemplateStruct any
+	TemplateName   EmailTemplates
+}
+
+type SingleEmailSender interface {
 	SendEmail(to, subject string, templatePath EmailTemplates, templateStruct any) error
 	SendEmailTmpl(fields EmailFields, templateStruct any) error
-	//TODO: SendVerificationCode
+}
+
+type BulkEmailSender interface {
+	SendOneEmailToBulk(to []string, subject string, templatePath EmailTemplates, templateStruct any) error
+	SendBatchEmail(toEmails []BulkEmailFields) error
+	SendMultipleEmailsWithBody(emailFields []EmailFields) error
+}
+
+type AllEmailSender interface {
+	SingleEmailSender
+	BulkEmailSender
 }
 
 type VerificationSender interface {

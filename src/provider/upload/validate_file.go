@@ -27,10 +27,10 @@ func ValidateFile(header *multipart.FileHeader) (dtos.GResp[*UploadDto], error) 
 			errors.New("single CoverImage size Exeded limit of 10 MB" + fmt.Sprint(fileSize))
 	}
 	file, err := header.Open()
-	defer file.Close()
 	if err != nil {
 		return dtos.BadReqRespMsgCode[*UploadDto](err.Error(), resp_const.InvalidFileType), err
 	}
+	defer file.Close()
 
 	val, err := GetFileInfo(file)
 	if err == nil {
@@ -105,71 +105,72 @@ func DetectFileType(img multipart.File) (string, error) {
 
 }
 
+var MimeMap = map[string]string{
+	// Images
+	"image/png":     ".png",
+	"image/jpeg":    ".jpg",
+	"image/jpg":     ".jpg",
+	"image/gif":     ".gif",
+	"image/webp":    ".webp",
+	"image/bmp":     ".bmp",
+	"image/x-icon":  ".ico",
+	"image/tiff":    ".tiff",
+	"image/svg+xml": ".svg",
+
+	// Video
+	"video/mp4":        ".mp4",
+	"video/mpeg":       ".mpeg",
+	"video/ogg":        ".ogv",
+	"video/webm":       ".webm",
+	"video/x-msvideo":  ".avi",
+	"video/x-matroska": ".mkv",
+
+	// Audio
+	"audio/mpeg":  ".mp3",
+	"audio/ogg":   ".ogg",
+	"audio/wav":   ".wav",
+	"audio/webm":  ".weba",
+	"audio/aac":   ".aac",
+	"audio/flac":  ".flac",
+	"audio/x-wav": ".wav",
+
+	// Documents
+	"text/plain":         ".txt",
+	"text/html":          ".html",
+	"text/css":           ".css",
+	"text/csv":           ".csv",
+	"application/json":   ".json",
+	"application/xml":    ".xml",
+	"application/pdf":    ".pdf",
+	"application/msword": ".doc",
+	"application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
+	"application/vnd.ms-excel": ".xls",
+	"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":         ".xlsx",
+	"application/vnd.ms-powerpoint":                                             ".ppt",
+	"application/vnd.openxmlformats-officedocument.presentationml.presentation": ".pptx",
+
+	// Archives
+	"application/zip":              ".zip",
+	"application/x-rar-compressed": ".rar",
+	"application/x-tar":            ".tar",
+	"application/gzip":             ".gz",
+	"application/x-7z-compressed":  ".7z",
+
+	// Executables & Code
+	"application/x-msdownload":  ".exe",
+	"application/x-sh":          ".sh",
+	"application/x-python-code": ".py",
+	"application/javascript":    ".js",
+	"text/x-java-source":        ".java",
+	"text/x-c":                  ".c",
+	"text/x-c++":                ".cpp",
+	"text/x-go":                 ".go",
+}
+
 func MimeToExtension(mimeType string) string {
-	mimeMap := map[string]string{
-		// Images
-		"image/png":     ".png",
-		"image/jpeg":    ".jpg",
-		"image/jpg":     ".jpg",
-		"image/gif":     ".gif",
-		"image/webp":    ".webp",
-		"image/bmp":     ".bmp",
-		"image/x-icon":  ".ico",
-		"image/tiff":    ".tiff",
-		"image/svg+xml": ".svg",
-
-		// Video
-		"video/mp4":        ".mp4",
-		"video/mpeg":       ".mpeg",
-		"video/ogg":        ".ogv",
-		"video/webm":       ".webm",
-		"video/x-msvideo":  ".avi",
-		"video/x-matroska": ".mkv",
-
-		// Audio
-		"audio/mpeg":  ".mp3",
-		"audio/ogg":   ".ogg",
-		"audio/wav":   ".wav",
-		"audio/webm":  ".weba",
-		"audio/aac":   ".aac",
-		"audio/flac":  ".flac",
-		"audio/x-wav": ".wav",
-
-		// Documents
-		"text/plain":         ".txt",
-		"text/html":          ".html",
-		"text/css":           ".css",
-		"text/csv":           ".csv",
-		"application/json":   ".json",
-		"application/xml":    ".xml",
-		"application/pdf":    ".pdf",
-		"application/msword": ".doc",
-		"application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
-		"application/vnd.ms-excel": ".xls",
-		"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":         ".xlsx",
-		"application/vnd.ms-powerpoint":                                             ".ppt",
-		"application/vnd.openxmlformats-officedocument.presentationml.presentation": ".pptx",
-
-		// Archives
-		"application/zip":              ".zip",
-		"application/x-rar-compressed": ".rar",
-		"application/x-tar":            ".tar",
-		"application/gzip":             ".gz",
-		"application/x-7z-compressed":  ".7z",
-
-		// Executables & Code
-		"application/x-msdownload":  ".exe",
-		"application/x-sh":          ".sh",
-		"application/x-python-code": ".py",
-		"application/javascript":    ".js",
-		"text/x-java-source":        ".java",
-		"text/x-c":                  ".c",
-		"text/x-c++":                ".cpp",
-		"text/x-go":                 ".go",
-	}
 
 	// Lookup the extension
-	if ext, found := mimeMap[mimeType]; found {
+	if ext, found := MimeMap[mimeType]; found {
 		return ext
 	}
 

@@ -10,7 +10,7 @@ import (
 //==================.  unused, Might be use full for making this package as a library
 
 // SendEmail sends an email using Gmail SMTP
-func (h *SmtpSender) SendVerificationCodeEmbeded(to string, code string) error {
+func (sSender *SmtpSender) SendVerificationCodeEmbeded(to string, code string) error {
 
 	wd, err := os.Getwd()
 	if err != nil {
@@ -20,7 +20,7 @@ func (h *SmtpSender) SendVerificationCodeEmbeded(to string, code string) error {
 	fullPath := filepath.Join(wd, "src/provider/email/templates/verification_code.html")
 	emailFields := email.EmailFields{
 		To:       to,
-		From:     h.From,
+		From:     sSender.From,
 		Subject:  "Verify Your Email",
 		HtmlPath: fullPath,
 	}
@@ -28,15 +28,15 @@ func (h *SmtpSender) SendVerificationCodeEmbeded(to string, code string) error {
 		Code: code,
 		Name: "Mr",
 	}
-	return h.SendEmailTmpl(emailFields, verificationData)
+	return sSender.SendEmailTmpl(emailFields, verificationData)
 }
 
 // SendEmail given htmlPath, directory inside fields.HtmlPath
-func (h *SmtpSender) SendEmailTmpl(fields email.EmailFields, templateStruct any) error {
+func (sSender *SmtpSender) SendEmailTmpl(fields email.EmailFields, templateStruct any) error {
 	// Parse the email template
 	body, err := email.ParseEmailTemplate(fields.HtmlPath, templateStruct)
 	if err != nil {
 		return err
 	}
-	return h.SendEmailT(fields, body)
+	return sSender.SendEmailT(fields, body)
 }
