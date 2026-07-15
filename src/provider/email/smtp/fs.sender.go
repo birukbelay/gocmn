@@ -15,14 +15,14 @@ func NewSingleSmtpSender(host, port, pwd, from string, fs embed.FS) email.Single
 	}
 }
 
-// func NewSenderWithBulk(host, port, pwd, from string, fs embed.FS) email.EmailSenderWithBulk {
-// 	return &SmtpSender{
-// 		Host:     host,
-// 		Port:     port,
-// 		Password: pwd,
-// 		From:     from,
-// 	}
-// }
+func NewSenderWithBulk(host, port, pwd, from string, fs embed.FS) email.OldEmailSender {
+	return &SmtpSender{
+		Host:     host,
+		Port:     port,
+		Password: pwd,
+		From:     from,
+	}
+}
 
 func NewAllSmtpSender(host, port, pwd, from string, fs embed.FS) email.AllEmailSender {
 	return &SmtpSender{

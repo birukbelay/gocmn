@@ -17,7 +17,10 @@ type BulkEmailFields struct {
 	TemplateStruct any
 	TemplateName   EmailTemplates
 }
-
+type OldEmailSender interface {
+	SendEmail(to, subject string, templateName EmailTemplates, templateStruct any) error
+	SendOneEmailToBulk(to []string, subject string, templatePath EmailTemplates, templateStruct any) error
+}
 type SingleEmailSender interface {
 	SendEmail(to, subject string, templatePath EmailTemplates, templateStruct any) error
 	SendEmailTmpl(fields EmailFields, templateStruct any) error
