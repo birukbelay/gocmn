@@ -58,6 +58,8 @@ func Create(host, port string) *GinServer {
 
 	return serv
 }
+
+
 func (s *GinServer) SetupMiddleware() {
 	s.Engine.Use(gin.Logger())
 	s.Engine.Use(gin.Recovery())
