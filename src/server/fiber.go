@@ -2,21 +2,18 @@ package server
 
 import (
 	"fmt"
-	"net/http"
-	"strings"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humafiber"
-	"github.com/gofiber/fiber/v2/middleware/cors"
+	"github.com/gofiber/fiber/v3/middleware/cors"
+	"github.com/gofiber/fiber/v3/middleware/static"
 
-	"github.com/gofiber/fiber/v2"
-	"github.com/gofiber/fiber/v2/middleware/filesystem"
-	"github.com/gofiber/fiber/v2/middleware/recover"
+	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/recover"
 	zlog "github.com/rs/zerolog/log"
 
 	cmn "github.com/birukbelay/gocmn/src/logger"
-	"github.com/birukbelay/gocmn/src/static/styles"
 	"github.com/birukbelay/gocmn/version"
 )
 
@@ -27,20 +24,20 @@ type FiberServer struct {
 	ServerPort string
 }
 type ServerOpt struct {
-	Origins string
+	Origins []string
 }
 
 func CreateFiber(host, port string, opt ServerOpt) *FiberServer {
 
 	app := fiber.New()
 
-	if opt.Origins == "" {
+	if len(opt.Origins) == 0 {
 		app.Use(cors.New())
 	} else {
 		app.Use(cors.New(cors.Config{
 			AllowOrigins:     opt.Origins,
-			AllowHeaders:     "Origin, Content-Type, Accept, Authorization, X-Requested-With",
-			AllowMethods:     strings.Join([]string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"}, ","),
+			AllowHeaders:     []string{"Origin", "Content-Type", "Accept", "Authorization", "X-Requested-With"},
+			AllowMethods:     []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
 			AllowCredentials: true,
 		}))
 
@@ -57,11 +54,11 @@ func CreateFiber(host, port string, opt ServerOpt) *FiberServer {
 
 	app.Use(recover.New())
 
-	app.Get("/ok", func(c *fiber.Ctx) error {
+	app.Get("/ok", func(c fiber.Ctx) error {
 		return c.SendString("OK!")
 	})
 
-	app.Get("/version", func(c *fiber.Ctx) error {
+	app.Get("/version", func(c fiber.Ctx) error {
 		buildTimeGmt3 := "unknown"
 		if t, err := time.Parse(time.RFC3339, version.BuildTime); err == nil {
 			loc := time.FixedZone("GMT+3", 3*60*60)
@@ -90,9 +87,9 @@ func CreateFiber(host, port string, opt ServerOpt) *FiberServer {
 
 func (s *FiberServer) SetupHumaDocs() huma.API {
 
-	s.Engine.Static("/assets", "./public/assets")
-	s.Engine.Use("/static", filesystem.New(filesystem.Config{
-		Root: http.FS(EmbeddedAssets), //depricated
+	s.Engine.Get("/assets", static.New("./public/assets"))
+	s.Engine.Use("/static", static.New("", static.Config{
+		FS: EmbeddedAssets, //depricated
 		// PathPrefix: "static",
 	}))
 
@@ -112,8 +109,8 @@ func (s *FiberServer) SetupHumaDocs() huma.API {
 
 func (s *FiberServer) Listen() error {
 
-	s.Engine.Get("/ping", func(c *fiber.Ctx) error {
-		return c.SendString("Hello, World!")
+	s.Engine.Get("/ping", func(c fiber.Ctx) error {
+		return c.SendString("pong!")
 	})
 	cmn.LogTrace("server started at", fmt.Sprintf("http://127.0.0.1:%s/docs", s.ServerPort))
 	err := s.Engine.Listen(s.ServerHost + ":" + s.ServerPort)
@@ -133,10 +130,10 @@ func (s *FiberServer) SetupMiddleware() {
 	// }
 	// s.Engine.Use(gin.Logger())
 	// s.Engine.Use(gin.Recovery())
-	s.Engine.Static("/assets", "./public/assets")
-	s.Engine.Use("/static", filesystem.New(filesystem.Config{
-		Root: http.FS(styles.Embedded),
-		// Root: http.FS(EmbeddedAssets),
-		// PathPrefix: "static",
-	}))
+	// s.Engine.Static("/assets", "./public/assets")
+	// s.Engine.Use("/static", filesystem.New(filesystem.Config{
+	// 	Root: http.FS(styles.Embedded),
+	// 	// Root: http.FS(EmbeddedAssets),
+	// 	// PathPrefix: "static",
+	// }))
 }
