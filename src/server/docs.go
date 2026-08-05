@@ -1,15 +1,13 @@
 package server
 
 import (
-	"io/fs"
-
 	"github.com/gin-gonic/gin"
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 )
 
-var EmbeddedAssets fs.FS
+// var EmbeddedAssets fs.FS
 
-func ServFiberDoc(c *fiber.Ctx) error {
+func ServFiberDoc(c fiber.Ctx) error {
 	c.Response().Header.Set("Content-Type", "text/html")
 	c.Write([]byte(`<!doctype html>
 			<html lang="en">

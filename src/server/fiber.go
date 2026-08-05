@@ -14,6 +14,7 @@ import (
 	zlog "github.com/rs/zerolog/log"
 
 	cmn "github.com/birukbelay/gocmn/src/logger"
+	"github.com/birukbelay/gocmn/src/static/styles"
 	"github.com/birukbelay/gocmn/version"
 )
 
@@ -43,7 +44,7 @@ func CreateFiber(host, port string, opt ServerOpt) *FiberServer {
 
 	}
 	// ── Security headers middleware ──
-	// app.Use(func(c *fiber.Ctx) error {
+	// app.Use(func(c fiber.Ctx) error {
 	// 	c.Set("X-Content-Type-Options", "nosniff")
 	// 	c.Set("X-Frame-Options", "DENY")
 	// 	c.Set("X-XSS-Protection", "0") // modern browsers — disable IE's buggy auditor
@@ -89,7 +90,7 @@ func (s *FiberServer) SetupHumaDocs() huma.API {
 
 	s.Engine.Get("/assets", static.New("./public/assets"))
 	s.Engine.Use("/static", static.New("", static.Config{
-		FS: EmbeddedAssets, //depricated
+		FS: styles.Embedded, //depricated
 		// PathPrefix: "static",
 	}))
 

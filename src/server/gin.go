@@ -2,7 +2,6 @@ package server
 
 import (
 	"fmt"
-	"net/http"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humagin"
@@ -59,12 +58,11 @@ func Create(host, port string) *GinServer {
 	return serv
 }
 
-
 func (s *GinServer) SetupMiddleware() {
 	s.Engine.Use(gin.Logger())
 	s.Engine.Use(gin.Recovery())
 	s.Engine.Static("/assets", "./public/assets")
-	s.Engine.StaticFS("/static", http.FS(EmbeddedAssets))
+	// s.Engine.StaticFS("/static", http.FS(EmbeddedAssets))
 }
 
 func (s *GinServer) Listen() error {
