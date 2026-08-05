@@ -1,4 +1,4 @@
-package sql_db
+package gorm_db
 
 import (
 	"fmt"
