@@ -69,3 +69,12 @@ type FirebaseConfig struct {
 	AuthProviderX509CertUrl string `koanf:"FIREBASE_AUTH_PROVIDER_X509_CERT_URL"`
 	ClientX509CertUrl       string `koanf:"FIREBASE_CLIENT_X509_CERT_URL"`
 }
+
+type TelemetryConfig struct {
+	//telemetry
+	EnableTelemetry             bool   `koanf:"ENABLE_TELEMETRY"`
+	OTEL_EXPORTER_OTLP_ENDPOINT string `koanf:"OTEL_EXPORTER_OTLP_ENDPOINT"`
+	OTEL_EXPORTER_OTLP_PROTOCOL string `koanf:"OTEL_EXPORTER_OTLP_PROTOCOL"`
+	OTEL_INSECURE               bool   `koanf:"OTEL_INSECURE"`
+	// HONEYCOMB_API_KEY           string `koanf:"HONEYCOMB_API_KEY"`
+}
