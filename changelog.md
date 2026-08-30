@@ -25,3 +25,7 @@
 - added add multiple vals to set and remove multiple vals from set
 - added more colors and functions to logger.
 - added firebase service with push notification service
+
+## 1.1.42
+- added middleware functions that use generic access verification and revocation
+- added generic routes setup function with auth strategy and enabled routes
