@@ -91,3 +91,24 @@ func (r *RedisService) Set(ctx context.Context, key string, val any, expiration 
 	}
 	return nil
 }
+
+// GetAndDeleteCtx implements providers.KeyValServ.
+func (r *RedisService) GetAndDeleteCtx(ctx context.Context, key string) (any, error) {
+	val, err := r.RedisClient.GetDel(ctx, key).Result()
+	if err == redis.Nil {
+		return nil, fmt.Errorf("key not found: %s", key)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("failed to get and delete value: %v", err)
+	}
+	return val, nil
+}
+
+// Delete implements providers.KeyValServ.
+func (r *RedisService) Delete(ctx context.Context, key string) error {
+	err := r.RedisClient.Del(ctx, key).Err()
+	if err != nil {
+		return fmt.Errorf("failed to delete value: %v", err)
+	}
+	return nil
+}
