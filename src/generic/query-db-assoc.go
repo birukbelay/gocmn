@@ -65,7 +65,7 @@ func CreateOneWithAssociations[T any, A any](u *gorm.DB, ctx context.Context, cr
 	if commit.Error != nil {
 		return dtos.InternalErrMS[T](commit.Error.Error()), commit.Error
 	}
-	return dtos.SuccessCS[T](*targetModel, respC.UpdateSuccess, resp.RowsAffected), nil
+	return dtos.SuccessOkCode[T](*targetModel, respC.UpdateSuccess, resp.RowsAffected), nil
 }
 
 func UpdateOneWithAssociations[T any, A any](u *gorm.DB, ctx context.Context, filter any, updateDto any, association AssocVar) (response dtos.GResp[T], err error) {
@@ -131,5 +131,5 @@ func UpdateOneWithAssociations[T any, A any](u *gorm.DB, ctx context.Context, fi
 	if commit.Error != nil {
 		return dtos.InternalErrMS[T](commit.Error.Error()), commit.Error
 	}
-	return dtos.SuccessCS[T](*result, respC.UpdateSuccess, resp.RowsAffected), nil
+	return dtos.SuccessOkCode[T](*result, respC.UpdateSuccess, resp.RowsAffected), nil
 }

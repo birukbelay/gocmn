@@ -56,7 +56,7 @@ func (u *GormRepo[T, D, F]) DbCreateOne(ctx context.Context, body T, options *Op
 	if resp.Error != nil {
 		return dtos.InternalErrMS[T](resp.Error.Error()), resp.Error
 	}
-	return dtos.SuccessS(*result, resp.RowsAffected), nil
+	return dtos.SuccessCreated(*result, resp.RowsAffected), nil
 }
 func (u *GormRepo[T, D, F]) DbFetchManyWithOffset(ctx context.Context, filter D, pagi dtos.PaginationInput, options *Opt) (dtos.PResp[[]T], error) {
 	orderedBy, sortDir, limit, page := util.GetPagiValues(pagi)
@@ -146,7 +146,7 @@ func (u *GormRepo[T, D, F]) DbGetOneByID(ctx context.Context, id string, options
 		}
 		return dtos.InternalErrMS[T](resp.Error.Error()), resp.Error
 	}
-	return dtos.SuccessS(*result, resp.RowsAffected), nil
+	return dtos.SuccessCreated(*result, resp.RowsAffected), nil
 }
 
 func (u *GormRepo[T, D, F]) DbUpdateOneById(ctx context.Context, id string, body F, options *Opt) (dtos.GResp[T], error) {
@@ -174,7 +174,7 @@ func (u *GormRepo[T, D, F]) DbUpdateOneById(ctx context.Context, id string, body
 	if resp.RowsAffected == 0 {
 		return dtos.NotModifiedErr[T](respC.NoRecordsUpdated.Msg()), errors.New(respC.NoRecordsUpdated.Msg())
 	}
-	return dtos.SuccessCS(*result, respC.UpdateSuccess, resp.RowsAffected), nil
+	return dtos.SuccessOkCode(*result, respC.UpdateSuccess, resp.RowsAffected), nil
 }
 
 func (u *GormRepo[T, D, F]) DbDeleteOneById(ctx context.Context, id string, options *Opt) (dtos.GResp[T], error) {
@@ -207,7 +207,7 @@ func (u *GormRepo[T, D, F]) DbDeleteOneById(ctx context.Context, id string, opti
 	if resp.RowsAffected == 0 {
 		return dtos.NotModifiedErr[T]("NO records were deleted"), errors.New("NO records were deleted")
 	}
-	return dtos.SuccessCS(*result, respC.DeleteSuccess, resp.RowsAffected), nil
+	return dtos.SuccessOkCode(*result, respC.DeleteSuccess, resp.RowsAffected), nil
 }
 
 // ============
@@ -238,7 +238,7 @@ func (u *GormRepo[T, D, F]) DbGetOne(ctx context.Context, filter F, options *Opt
 		//cmn.LogTrace("the error is", resp)
 		return dtos.InternalErrMS[T](resp.Error.Error()), resp.Error
 	}
-	return dtos.SuccessS(*result, resp.RowsAffected), nil
+	return dtos.SuccessCreated(*result, resp.RowsAffected), nil
 }
 
 func (u *GormRepo[T, D, F]) DbCount(ctx context.Context, filter F, options *Opt) (dtos.GResp[int64], error) {
@@ -268,7 +268,7 @@ func (u *GormRepo[T, D, F]) DbCount(ctx context.Context, filter F, options *Opt)
 	if cnt.Error != nil {
 		return dtos.InternalErrMS[int64](cnt.Error.Error()), cnt.Error
 	}
-	return dtos.SuccessS(count, cnt.RowsAffected), nil
+	return dtos.SuccessCreated(count, cnt.RowsAffected), nil
 }
 
 func (u *GormRepo[T, D, F]) DbFetchManyWithCursor(ctx context.Context, filter F, pagi dtos.PaginationInput, opt *Opt) (dtos.PResp[[]T], error) {

@@ -61,7 +61,7 @@ func GetFileInfo(file multipart.File) (dtos.GResp[*UploadDto], error) {
 	if er != nil {
 		return dtos.BadReqRespMsgCode[*UploadDto](er.Error(), resp_const.InvalidFileType), err
 	}
-	return dtos.SuccessS(&UploadDto{
+	return dtos.SuccessCreated(&UploadDto{
 		FileType: contentType,
 		Hash:     hashString,
 		Ext:      MimeToExtension(contentType),

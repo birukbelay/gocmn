@@ -80,7 +80,7 @@ func DbFetchManyWithOffset[T any](u *gorm.DB, ctx context.Context, filter any, p
 		return dtos.PInternalErrS[[]T](cnt.Error.Error()), cnt.Error
 	}
 
-	return dtos.ReturnOffsetPaginatedS[[]T](lst, count, hasMore, resp.RowsAffected), nil
+	return dtos.ReturnOffsetPaginatedS(lst, count, hasMore, resp.RowsAffected), nil
 }
 
 func DbFetchManyWithCursor[T any](u *gorm.DB, ctx context.Context, filter any, pagi dtos.PaginationInput, options *Opt) (dtos.PResp[[]T], error) {
@@ -168,7 +168,7 @@ func DbGetOne[T any](u *gorm.DB, ctx context.Context, filter any, options *Opt) 
 		//cmn.LogTrace("the error is", resp)
 		return dtos.InternalErrMS[T](resp.Error.Error()), resp.Error
 	}
-	return dtos.SuccessS(*result, resp.RowsAffected), nil
+	return dtos.SuccessOkCode(*result, respC.Success, resp.RowsAffected), nil
 }
 
 func DbGetOneByID[T any](u *gorm.DB, ctx context.Context, id string, options *Opt) (dtos.GResp[T], error) {
@@ -202,7 +202,7 @@ func DbCount[T any](u *gorm.DB, ctx context.Context, filter any, options *Opt) (
 	if cnt.Error != nil {
 		return dtos.InternalErrMS[int64](cnt.Error.Error()), cnt.Error
 	}
-	return dtos.SuccessS(count, cnt.RowsAffected), nil
+	return dtos.SuccessOkCode(count, respC.Success, cnt.RowsAffected), nil
 }
 
 func DbFetchWihtIn[T any](u *gorm.DB, ctx context.Context, inKey string, names []string, options *Opt) (dtos.PResp[[]T], error) {
@@ -230,7 +230,7 @@ func DbFetchWihtIn[T any](u *gorm.DB, ctx context.Context, inKey string, names [
 		return dtos.PInternalErrS[[]T](cnt.Error.Error()), cnt.Error
 	}
 
-	return dtos.ReturnOffsetPaginatedS[[]T](dataList, count, true, resp.RowsAffected), nil
+	return dtos.ReturnOffsetPaginatedS(dataList, count, true, resp.RowsAffected), nil
 }
 
 //------------------------------------------ Create Operations ----------------------------------------|
@@ -256,7 +256,7 @@ func DbCreateOne[T any](u *gorm.DB, ctx context.Context, value any, options *Opt
 	if resp.Error != nil {
 		return dtos.InternalErrMS[T](resp.Error.Error()), resp.Error
 	}
-	return dtos.SuccessS(*result, resp.RowsAffected), nil
+	return dtos.SuccessCreated(*result, resp.RowsAffected), nil
 }
 
 func DbCreateOneT[T any](u *gorm.DB, ctx context.Context, value T, options *Opt) (dtos.GResp[T], error) {
@@ -275,7 +275,7 @@ func DbCreateOneT[T any](u *gorm.DB, ctx context.Context, value T, options *Opt)
 	if resp.Error != nil {
 		return dtos.InternalErrMS[T](resp.Error.Error()), resp.Error
 	}
-	return dtos.SuccessS(value, resp.RowsAffected), nil
+	return dtos.SuccessCreated(value, resp.RowsAffected), nil
 }
 func DbFirstOrCreate[T any](u *gorm.DB, ctx context.Context, value any, options *Opt) (dtos.GResp[T], error) {
 	result := new(T)
@@ -296,7 +296,7 @@ func DbFirstOrCreate[T any](u *gorm.DB, ctx context.Context, value any, options 
 	if resp.Error != nil {
 		return dtos.InternalErrMS[T](resp.Error.Error()), resp.Error
 	}
-	return dtos.SuccessS(*result, resp.RowsAffected), nil
+	return dtos.SuccessCreated(*result, resp.RowsAffected), nil
 }
 
 func DbFirstOrCreateT[T any](u *gorm.DB, ctx context.Context, value T, options *Opt) (dtos.GResp[T], error) {
@@ -315,7 +315,7 @@ func DbFirstOrCreateT[T any](u *gorm.DB, ctx context.Context, value T, options *
 	if resp.Error != nil {
 		return dtos.InternalErrMS[T](resp.Error.Error()), resp.Error
 	}
-	return dtos.SuccessS(value, resp.RowsAffected), nil
+	return dtos.SuccessCreated(value, resp.RowsAffected), nil
 }
 
 //------------------------------------------ Update Operations ----------------------------------------|
@@ -352,7 +352,7 @@ func DbUpdateByFilter[T any](u *gorm.DB, ctx context.Context, filter, updateDto 
 	if resp.RowsAffected == 0 {
 		return dtos.NotModifiedErr[T](respC.NoRecordsUpdated.Msg()), errors.New(respC.NoRecordsUpdated.Msg())
 	}
-	return dtos.SuccessCS(*result, respC.UpdateSuccess, resp.RowsAffected), nil
+	return dtos.SuccessCreatedCode(*result, respC.UpdateSuccess, resp.RowsAffected), nil
 }
 
 // DbUpsertOneAllFields Update all, on conflict of these columns, use DbUpsertOneListedFields for more control
@@ -382,7 +382,7 @@ func DbUpsertOneAllFields[T any](u *gorm.DB, ctx context.Context, value any, col
 	if resp.Error != nil {
 		return dtos.InternalErrMS[T](resp.Error.Error()), resp.Error
 	}
-	return dtos.SuccessS(*result, resp.RowsAffected), nil
+	return dtos.SuccessCreated(*result, resp.RowsAffected), nil
 }
 
 // DbUpsertOneListedFields Update listed fields(updateCols), on conflict of these columns
@@ -413,7 +413,7 @@ func DbUpsertOneListedFields[T any](u *gorm.DB, ctx context.Context, value any, 
 	if resp.Error != nil {
 		return dtos.InternalErrMS[T](resp.Error.Error()), resp.Error
 	}
-	return dtos.SuccessS(*result, resp.RowsAffected), nil
+	return dtos.SuccessCreated(*result, resp.RowsAffected), nil
 }
 
 // DbUpsertManyWithValues this is same as DbUpsertOneListedFields but it gets the cols fromt the options
@@ -444,7 +444,7 @@ func DbUpsertManyWithValues[T any](u *gorm.DB, ctx context.Context, value any, o
 	if resp.Error != nil {
 		return dtos.InternalErrMS[[]T](resp.Error.Error()), resp.Error
 	}
-	return dtos.SuccessS(result, resp.RowsAffected), nil
+	return dtos.SuccessCreated(result, resp.RowsAffected), nil
 }
 
 //------------------------------------------ Delete Operations ----------------------------------------|
@@ -484,7 +484,7 @@ func DbDeleteByFilter[T any](u *gorm.DB, ctx context.Context, filter any, option
 	if resp.RowsAffected == 0 {
 		return dtos.NotModifiedErr[T]("NO records were deleted"), errors.New("NO records were deleted")
 	}
-	return dtos.SuccessCS(*result, respC.DeleteSuccess, resp.RowsAffected), nil
+	return dtos.SuccessCreatedCode(*result, respC.DeleteSuccess, resp.RowsAffected), nil
 
 }
 func DbDeleteOneById[T any](u *gorm.DB, ctx context.Context, id string, options *Opt) (dtos.GResp[T], error) {
@@ -519,7 +519,7 @@ func DbCreateMany[T any](u *gorm.DB, ctx context.Context, value any, options *Op
 	if resp.Error != nil {
 		return dtos.InternalErrMS[[]T](resp.Error.Error()), resp.Error
 	}
-	return dtos.SuccessS[[]T](result, resp.RowsAffected), nil
+	return dtos.SuccessCreated(result, resp.RowsAffected), nil
 }
 
 func DbUpdateMany[T any](u *gorm.DB, ctx context.Context, filter, updateDto any, options *Opt) (dtos.GResp[int64], error) {
@@ -549,7 +549,7 @@ func DbUpdateMany[T any](u *gorm.DB, ctx context.Context, filter, updateDto any,
 	if resp.RowsAffected == 0 {
 		return dtos.NotModifiedErr[int64](respC.NoRecordsUpdated.Msg()), errors.New(respC.NoRecordsUpdated.Msg())
 	}
-	return dtos.SuccessCS(resp.RowsAffected, respC.UpdateSuccess, resp.RowsAffected), nil
+	return dtos.SuccessCreatedCode(resp.RowsAffected, respC.UpdateSuccess, resp.RowsAffected), nil
 }
 
 func DbDeleteMany[T any](u *gorm.DB, ctx context.Context, filter any, options *Opt) (dtos.GResp[int64], error) {
@@ -584,6 +584,6 @@ func DbDeleteMany[T any](u *gorm.DB, ctx context.Context, filter any, options *O
 	if resp.RowsAffected == 0 {
 		return dtos.NotModifiedErr[int64]("NO records were deleted"), errors.New("NO records were deleted")
 	}
-	return dtos.SuccessCS(resp.RowsAffected, respC.DeleteSuccess, resp.RowsAffected), nil
+	return dtos.SuccessCreatedCode(resp.RowsAffected, respC.DeleteSuccess, resp.RowsAffected), nil
 
 }
