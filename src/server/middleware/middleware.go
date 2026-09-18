@@ -137,3 +137,47 @@ func (m *AuthMiddleware) Authorize(operationID consts.OperationId, allowedRoles 
 		next(ctx)
 	}
 }
+
+// 3. Authorize Middleware (Static claims check OR Dynamic DB check)
+func (m *AuthMiddleware) AuthorizeOrg(operationID consts.OperationId, allowedRoles []string) func(huma.Context, func(huma.Context)) {
+	return func(ctx huma.Context, next func(huma.Context)) {
+
+
+		
+		claimsVal := ctx.Context().Value(consts.CtxClaims.Str())
+		claims, ok := claimsVal.(crypto.CustomClaims)
+		if !ok {
+			ctx.SetStatus(http.StatusUnauthorized)
+			_, _ = ctx.BodyWriter().Write([]byte("Not Authorized"))
+			return
+		}
+		if claims.CompanyId==""|| claims.OrgRole==""|| claims.UserId==""{
+			ctx.SetStatus(http.StatusUnauthorized)
+			_, _ = ctx.BodyWriter().Write([]byte("Not Authorized"))
+			return
+		}
+		if len(allowedRoles) == 0 {
+			next(ctx)
+			return
+		}
+		// If dynamic DB role checking is enabled:
+		// if m.roles != nil {
+		// 	allowed, err := m.roles.HasPermission(ctx.Context(), claims.CompanyId, claims.UserId, operationID)
+		// 	if err != nil || !allowed {
+		// 		ctx.SetStatus(http.StatusUnauthorized)
+		// 		_, _ = ctx.BodyWriter().Write([]byte("Not Authorized"))
+		// 		return
+		// 	}
+		// 	next(ctx)
+		// 	return
+		// }
+
+		// Fallback to static JWT Claims Role check:
+		if !util.ElementExists(claims.OrgRole, allowedRoles...) {
+			ctx.SetStatus(http.StatusUnauthorized)
+			_, _ = ctx.BodyWriter().Write([]byte("Not Authorized"))
+			return
+		}
+		next(ctx)
+	}
+}

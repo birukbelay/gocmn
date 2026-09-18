@@ -13,6 +13,7 @@ type CustomClaims struct {
 	Role      string         `json:"role"`
 	UserId    string         `json:"user_id"`
 	CompanyId string         `json:"company_id"`
+	OrgRole   string         `json:"org_role"`
 	Data      map[string]any `json:"data,omitempty"`
 	jwt.RegisteredClaims
 }
