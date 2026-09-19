@@ -12,10 +12,12 @@ type CustomClaims struct {
 	SessionId string         `json:"session_id"`
 	Role      string         `json:"role"`
 	UserId    string         `json:"user_id"`
-	CompanyId string         `json:"company_id"`
 	OrgRole   string         `json:"org_role"`
+	OrgId     string         `json:"org_id"`
 	Data      map[string]any `json:"data,omitempty"`
 	jwt.RegisteredClaims
+	//@Depricated use OrgId instead
+	CompanyId string `json:"company_id"`
 }
 
 // Generate generates jwt token
