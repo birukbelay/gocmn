@@ -37,35 +37,51 @@ func ValidateFile(header *multipart.FileHeader) (dtos.GResp[*UploadDto], error) 
 
 var (
 	allowMu sync.RWMutex
-	// allowedTypes is the content-type allowlist (sniffed, without parameters).
-	allowedTypes = map[string]bool{
-		"image/jpeg": true, "image/png": true, "image/gif": true, "image/webp": true,
-		"image/bmp": true, "image/x-icon": true, "image/tiff": true,
-		"application/pdf": true, "application/zip": true, "application/gzip": true,
-		"text/plain": true,
-		"video/mp4":  true, "video/webm": true, "video/mpeg": true, "video/ogg": true,
-		"audio/mpeg": true, "audio/ogg": true, "audio/wav": true, "audio/webm": true,
-		"audio/aac": true, "audio/flac": true,
+	// blockedTypes holds sniffed content types (without parameters) that are
+	// refused by default because a browser may execute them when served back.
+	blockedTypes = map[string]bool{
+		"text/html": true, "image/svg+xml": true, "text/xml": true,
+		"application/xml": true, "application/xhtml+xml": true,
+		"text/javascript": true, "application/javascript": true,
 	}
+	// allowedTypes is only consulted in strict mode (see StrictContentTypes);
+	// AllowContentTypes also adds to it so strict mode keeps opted-in types.
+	allowedTypes = map[string]bool{}
+	strictTypes  bool
 )
 
-// AllowContentTypes adds content types to the upload allowlist. This is the
-// opt-in for risky types such as "image/svg+xml", "text/html" or
-// "application/octet-stream".
+// AllowContentTypes opts content types in, including the default-blocked
+// active types such as "image/svg+xml" or "text/html".
 func AllowContentTypes(types ...string) {
 	allowMu.Lock()
 	defer allowMu.Unlock()
 	for _, t := range types {
-		allowedTypes[strings.ToLower(t)] = true
+		t = strings.ToLower(t)
+		delete(blockedTypes, t)
+		allowedTypes[t] = true
 	}
 }
 
-// DisallowContentTypes removes content types from the upload allowlist.
+// DisallowContentTypes blocks content types.
 func DisallowContentTypes(types ...string) {
 	allowMu.Lock()
 	defer allowMu.Unlock()
 	for _, t := range types {
-		delete(allowedTypes, strings.ToLower(t))
+		t = strings.ToLower(t)
+		blockedTypes[t] = true
+		delete(allowedTypes, t)
+	}
+}
+
+// StrictContentTypes switches to allowlist mode: only the given types (plus
+// any later AllowContentTypes) may be uploaded. Without it every type except
+// the blocked active-content types is accepted.
+func StrictContentTypes(types ...string) {
+	allowMu.Lock()
+	defer allowMu.Unlock()
+	strictTypes = true
+	for _, t := range types {
+		allowedTypes[strings.ToLower(t)] = true
 	}
 }
 
@@ -73,7 +89,14 @@ func DisallowContentTypes(types ...string) {
 func IsContentTypeAllowed(contentType string) bool {
 	allowMu.RLock()
 	defer allowMu.RUnlock()
-	return allowedTypes[strings.ToLower(contentType)]
+	t := strings.ToLower(contentType)
+	if blockedTypes[t] {
+		return false
+	}
+	if strictTypes {
+		return allowedTypes[t]
+	}
+	return true
 }
 
 // GetFileInfo calculates size and hash (reading at most MaxSingleUploadSize

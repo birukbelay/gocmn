@@ -76,3 +76,19 @@ func TestGetFileInfoRewindsAndLimits(t *testing.T) {
 		t.Fatal("oversize should fail")
 	}
 }
+
+func TestContentTypeDefaultsAndStrict(t *testing.T) {
+	if !IsContentTypeAllowed("application/octet-stream") || !IsContentTypeAllowed("application/zip") {
+		t.Fatal("non-active types must be allowed by default")
+	}
+	for _, ct := range []string{"text/html", "image/svg+xml", "text/xml", "application/javascript"} {
+		if IsContentTypeAllowed(ct) {
+			t.Fatalf("%s must be blocked by default", ct)
+		}
+	}
+	StrictContentTypes("image/png")
+	defer func() { allowMu.Lock(); strictTypes = false; allowedTypes = map[string]bool{}; allowMu.Unlock() }()
+	if !IsContentTypeAllowed("image/png") || IsContentTypeAllowed("application/zip") {
+		t.Fatal("strict mode must only allow listed types")
+	}
+}

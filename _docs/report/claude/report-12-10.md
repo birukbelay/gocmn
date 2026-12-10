@@ -26,7 +26,7 @@ go build, go vet, gofmt -l src (empty), go test ./... all pass; no Docker or ext
 Exported API compared with 068513d^ via go doc -all: nothing removed or renamed, only additions.
 
 ## Behaviour changes to know
-- Uploads outside the allowlist (HTML, SVG, octet-stream, ...) are rejected; opt in with upload.AllowContentTypes.
+- Uploads sniffed as HTML, SVG, XML or JavaScript are rejected; opt in with upload.AllowContentTypes. Other types stay allowed (StrictContentTypes switches to an allowlist). Changed by the orchestrator after review: blocking octet-stream etc. was too breaking for a patch release.
 - GetPagiValues caps limit at 100; unknown or unsafe sort columns fall back to created_at.
 - /version no longer returns origins. Fiber CORS drops credentials when origins contain "*".
 - Revocation store errors now reject the request (status 401, unchanged codes; v1.2 for code changes).

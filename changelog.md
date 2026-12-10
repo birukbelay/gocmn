@@ -37,7 +37,7 @@ No breaking API changes. Security and hardening release.
 - db: `NewGormDb` no longer logs the DSN/password; new `NewGormDbE` returns errors; pool settings
   (`SQL_MAX_OPEN_CONNS`, `SQL_MAX_IDLE_CONNS`, `SQL_CONN_MAX_LIFETIME_SEC`, `SQL_CONN_MAX_IDLE_TIME_SEC`,
   zero = default), ping on connect, UTC `NowFunc`, quoted Postgres DSN.
-- upload: `SafeJoin`/`UploadPath` stop path traversal on disk storage; sniffed content-type allowlist
+- upload: `SafeJoin`/`UploadPath` stop path traversal on disk storage; sniffed content types; active content (HTML, SVG, XML, JS) is blocked by default, `StrictContentTypes` opts into an allowlist
   (HTML/SVG blocked, opt in with `AllowContentTypes`); size enforced on bytes read; empty/short file
   detection fixed; file rewound after sniffing.
 - pagination: `GetPagiValues` clamps limit to 1..100 and page >= 1, honours `AllowedSort`, validates
@@ -50,4 +50,4 @@ No breaking API changes. Security and hardening release.
 - email: CR/LF stripped from SMTP headers, RFC 2047 subjects, dial timeout.
 - new: `src/server/ratelimit` opt-in rate limiter (429, `Retry-After`, `RateLimit-*` headers).
 - docs: `ARCHITECTURE.md`.
-- Behaviour notes: uploads of types outside the allowlist are now rejected; `GetPagiValues` caps limit at 100.
+- Behaviour notes: uploads sniffed as HTML, SVG, XML or JavaScript are now rejected (opt back in with `AllowContentTypes`); `GetPagiValues` caps limit at 100.
