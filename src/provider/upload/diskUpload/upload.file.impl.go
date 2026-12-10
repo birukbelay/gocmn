@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"mime/multipart"
 	"os"
-	"path/filepath"
 	"time"
 
 	"github.com/birukbelay/gocmn/src/consts"
@@ -70,11 +69,10 @@ func (u LocalUpload) UploadFileHeader(file *multipart.FileHeader, opt *upload.Op
 }
 
 func (u LocalUpload) DeleteFileWithName(fileName string) error {
-	wd, err := os.Getwd()
+	filesPath, err := upload.UploadPath(fileName)
 	if err != nil {
 		return err
 	}
-	filesPath := filepath.Join(wd, consts.FileUploadPath, fileName)
 	//cmn.LogTrace("filePath To remove", filesPath)
 	if err := os.Remove(filesPath); err != nil {
 		//cmn.LogTrace("Deleting File Error", err)
@@ -93,11 +91,10 @@ func (u LocalUpload) GetPresignedDownloadURL(key string, expiry time.Duration) (
 }
 
 func (u LocalUpload) CheckFileExists(key string) (bool, *upload.FileMetadata, error) {
-	wd, err := os.Getwd()
+	filesPath, err := upload.UploadPath(key)
 	if err != nil {
 		return false, nil, err
 	}
-	filesPath := filepath.Join(wd, consts.FileUploadPath, key)
 	info, err := os.Stat(filesPath)
 	if err != nil {
 		if os.IsNotExist(err) {

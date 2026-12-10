@@ -1,30 +1,30 @@
 package upload
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
+	"mime"
 	"mime/multipart"
 	"net/http"
-
-	"github.com/rs/zerolog/log"
+	"strings"
+	"sync"
 
 	file_const "github.com/birukbelay/gocmn/src/consts"
 	"github.com/birukbelay/gocmn/src/dtos"
 	"github.com/birukbelay/gocmn/src/resp_const"
 )
 
-// ValidateFile validates & calculate size, detect filetype, calculate hash
+// ValidateFile validates & calculate size, detect filetype, calculate hash.
+// The size limit is enforced on the bytes actually read, not on the
+// client-supplied header.Size.
 func ValidateFile(header *multipart.FileHeader) (dtos.GResp[*UploadDto], error) {
-
-	// =====================       Validate the file Size the hash      =====================
-	//==========================================================================
-	fileSize := header.Size
-	if fileSize > file_const.MaxSingleUploadSize.Int64() {
+	if header.Size > file_const.MaxSingleUploadSize.Int64() {
 		return dtos.BadReqRespMsgCode[*UploadDto](resp_const.FileTooBig.Msg(), resp_const.FileTooBig),
-			errors.New("single CoverImage size Exeded limit of 10 MB" + fmt.Sprint(fileSize))
+			errors.New("single file size exceeded limit of 10 MB: " + fmt.Sprint(header.Size))
 	}
 	file, err := header.Open()
 	if err != nil {
@@ -32,39 +32,84 @@ func ValidateFile(header *multipart.FileHeader) (dtos.GResp[*UploadDto], error) 
 	}
 	defer file.Close()
 
-	val, err := GetFileInfo(file)
-	if err == nil {
-		val.Body.Size = fileSize
-	}
-	return val, err
+	return GetFileInfo(file)
 }
 
-// ValidateFile validates & calculate size, detect filetype, calculate hash
-func GetFileInfo(file multipart.File) (dtos.GResp[*UploadDto], error) {
-
-	// =====================       Calculate the hash      =====================
-	//==========================================================================
-	hash := sha256.New()
-	if _, err := io.Copy(hash, file); err != nil {
-		return dtos.BadReqRespMsgCode[*UploadDto](err.Error(), resp_const.InvalidFileType), err
+var (
+	allowMu sync.RWMutex
+	// allowedTypes is the content-type allowlist (sniffed, without parameters).
+	allowedTypes = map[string]bool{
+		"image/jpeg": true, "image/png": true, "image/gif": true, "image/webp": true,
+		"image/bmp": true, "image/x-icon": true, "image/tiff": true,
+		"application/pdf": true, "application/zip": true, "application/gzip": true,
+		"text/plain": true,
+		"video/mp4":  true, "video/webm": true, "video/mpeg": true, "video/ogg": true,
+		"audio/mpeg": true, "audio/ogg": true, "audio/wav": true, "audio/webm": true,
+		"audio/aac": true, "audio/flac": true,
 	}
-	hashInBytes := hash.Sum(nil)
-	hashString := hex.EncodeToString(hashInBytes)
-	_, err := file.Seek(0, io.SeekStart)
+)
+
+// AllowContentTypes adds content types to the upload allowlist. This is the
+// opt-in for risky types such as "image/svg+xml", "text/html" or
+// "application/octet-stream".
+func AllowContentTypes(types ...string) {
+	allowMu.Lock()
+	defer allowMu.Unlock()
+	for _, t := range types {
+		allowedTypes[strings.ToLower(t)] = true
+	}
+}
+
+// DisallowContentTypes removes content types from the upload allowlist.
+func DisallowContentTypes(types ...string) {
+	allowMu.Lock()
+	defer allowMu.Unlock()
+	for _, t := range types {
+		delete(allowedTypes, strings.ToLower(t))
+	}
+}
+
+// IsContentTypeAllowed reports whether a sniffed content type may be uploaded.
+func IsContentTypeAllowed(contentType string) bool {
+	allowMu.RLock()
+	defer allowMu.RUnlock()
+	return allowedTypes[strings.ToLower(contentType)]
+}
+
+// GetFileInfo calculates size and hash (reading at most MaxSingleUploadSize
+// bytes), sniffs the content type and checks it against the allowlist. The
+// file is rewound to the start before returning.
+func GetFileInfo(file multipart.File) (dtos.GResp[*UploadDto], error) {
+	limit := file_const.MaxSingleUploadSize.Int64()
+	hash := sha256.New()
+	n, err := io.Copy(hash, io.LimitReader(file, limit+1))
 	if err != nil {
 		return dtos.BadReqRespMsgCode[*UploadDto](err.Error(), resp_const.InvalidFileType), err
 	}
-	/* ==============================  Detect File Type ================================
-	====================================================================================*/
-	//TODO: make the function take the allowed types and size as a parameter
-	contentType, er := DetectFileType(file)
-	if er != nil {
-		return dtos.BadReqRespMsgCode[*UploadDto](er.Error(), resp_const.InvalidFileType), err
+	if n > limit {
+		return dtos.BadReqRespMsgCode[*UploadDto](resp_const.FileTooBig.Msg(), resp_const.FileTooBig),
+			errors.New("file size exceeded limit of 10 MB")
+	}
+	hashString := hex.EncodeToString(hash.Sum(nil))
+	if _, err := file.Seek(0, io.SeekStart); err != nil {
+		return dtos.BadReqRespMsgCode[*UploadDto](err.Error(), resp_const.InvalidFileType), err
+	}
+	contentType, err := DetectFileType(file)
+	if err != nil {
+		return dtos.BadReqRespMsgCode[*UploadDto](err.Error(), resp_const.InvalidFileType), err
+	}
+	if _, err := file.Seek(0, io.SeekStart); err != nil {
+		return dtos.BadReqRespMsgCode[*UploadDto](err.Error(), resp_const.InvalidFileType), err
+	}
+	if !IsContentTypeAllowed(contentType) {
+		err := errors.New("unsupported file type " + contentType)
+		return dtos.BadReqRespMsgCode[*UploadDto](err.Error(), resp_const.InvalidFileType), err
 	}
 	return dtos.SuccessCreated(&UploadDto{
 		FileType: contentType,
 		Hash:     hashString,
 		Ext:      MimeToExtension(contentType),
+		Size:     n,
 	}, 1), nil
 }
 
@@ -79,30 +124,33 @@ const (
 	FilePdf    = FileType("application/pdf")
 )
 
-// DetectFileType validates the image content type to check image integrity and validity
+// DetectFileType sniffs the content type from the first 512 bytes. Short
+// files are fine; empty files are an error. SVG is reported as image/svg+xml
+// (net/http reports it as text/xml or text/plain). Parameters such as
+// charset are stripped.
 func DetectFileType(img multipart.File) (string, error) {
-
 	buffer := make([]byte, 512)
-
-	n, err := img.Read(buffer)
-	if err != nil {
-		if n < 0 {
-			return "", err
-		}
-		log.Logger = log.With().Caller().Logger()
-		log.Err(err).Msg("img type err")
+	n, err := io.ReadFull(img, buffer)
+	if err != nil && err != io.EOF && err != io.ErrUnexpectedEOF {
 		return "", err
 	}
+	if n == 0 {
+		return "", errors.New("empty file")
+	}
+	return sniff(buffer[:n]), nil
+}
 
-	contentType := http.DetectContentType(buffer)
-	return contentType, nil
-	//switch contentType {
-	//case jpg, jpge, png, gif:
-	//	return contentType, nil
-	//default:
-	//	return contentType, errors.New("Unsupported CoverImage Format " + contentType + ". Only jpg, jpeg, png and gif is supported")
-	//}
-
+func sniff(b []byte) string {
+	ct := http.DetectContentType(b)
+	if mt, _, err := mime.ParseMediaType(ct); err == nil {
+		ct = mt
+	}
+	if ct == "text/xml" || ct == "text/plain" {
+		if bytes.Contains(bytes.ToLower(b), []byte("<svg")) {
+			return "image/svg+xml"
+		}
+	}
+	return ct
 }
 
 var MimeMap = map[string]string{

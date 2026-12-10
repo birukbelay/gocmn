@@ -1,13 +1,11 @@
 package upload
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/oklog/ulid/v2"
 
-	file_const "github.com/birukbelay/gocmn/src/consts"
 	"github.com/birukbelay/gocmn/src/util"
 )
 
@@ -39,12 +37,7 @@ func CreateCleanFileNameWithExt(fileName, extension string) string {
 // CreateCleanUploadPath given a file name, just returns the upload path
 func CreateCleanUploadPath(fileName string) (filePath string, er error) {
 	//cmn.LogTrace("the FileName is", fileName)
-	wd, err := os.Getwd()
-	if err != nil {
-		return "", err
-	}
-	fullPath := filepath.Join(wd, file_const.FileUploadPath, fileName)
-	return fullPath, nil
+	return UploadPath(fileName)
 }
 
 func min(a, b int) int {

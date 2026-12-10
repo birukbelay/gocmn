@@ -9,7 +9,6 @@ import (
 	"github.com/rs/zerolog/log"
 
 	conf "github.com/birukbelay/gocmn/src/config"
-	"github.com/birukbelay/gocmn/src/consts"
 	"github.com/birukbelay/gocmn/src/logger"
 	"github.com/birukbelay/gocmn/src/provider/upload"
 )
@@ -50,11 +49,10 @@ func SaveFileToDisk(src multipart.File, dst string) error {
 }
 func DeleteFileWithNameL(fileName string) error {
 	// delete local
-	wd, err := os.Getwd()
+	filesPath, err := upload.UploadPath(fileName)
 	if err != nil {
 		return err
 	}
-	filesPath := filepath.Join(wd, consts.FileUploadPath, fileName)
 	logger.LogTrace("filePath To remove", filesPath)
 	if err := os.Remove(filesPath); err != nil {
 		//cmn.LogTrace("Deleting File Error", err)
