@@ -15,6 +15,7 @@ import (
 	"github.com/birukbelay/gocmn/src/dtos"
 	"github.com/birukbelay/gocmn/src/errs"
 	"github.com/birukbelay/gocmn/src/httpx"
+	"github.com/birukbelay/gocmn/src/util"
 )
 
 type gItem struct {
@@ -158,5 +159,18 @@ func TestWithLocation(t *testing.T) {
 	r2.Body.Body = gItem{Base: base.Base{ID: "abc"}}
 	if dtos.WithLocation(r2, "/items").Location != "" {
 		t.Fatal("only 201 gets Location")
+	}
+}
+
+func TestCursorColumnIsValidated(t *testing.T) {
+	db := gdb(t)
+	evil := util.EncodeCursor("name; DROP TABLE g_items", "v", "1", true)
+	_, _, _, err := CreateCursorQuery(db, evil, "created_at desc", "desc")
+	if err == nil {
+		t.Fatal("cursor with a non-identifier column must be rejected")
+	}
+	ok := util.EncodeCursor("created_at", "2020-01-01", "1", true)
+	if _, _, _, err := CreateCursorQuery(db, ok, "created_at desc", "desc"); err != nil {
+		t.Fatal(err)
 	}
 }

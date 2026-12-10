@@ -1,6 +1,7 @@
 package generic
 
 import (
+	"errors"
 	"gorm.io/gorm"
 
 	"github.com/birukbelay/gocmn/src/dtos"
@@ -82,6 +83,10 @@ func CreateCursorQuery(query *gorm.DB, curs, orderString, sort_dir string) (q *g
 		orderedByName, cursorValue, cursorID, fwd, err := util.DecodeCursor(curs)
 		if err != nil {
 			return nil, "", forward, err
+		}
+		// the order column comes from the client's cursor and is interpolated into SQL
+		if orderedByName == nil || !authKeyRe.MatchString(*orderedByName) {
+			return nil, "", forward, errors.New("invalid cursor column")
 		}
 		forward = fwd
 		var queryString string
