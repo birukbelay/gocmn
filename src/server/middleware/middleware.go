@@ -10,6 +10,7 @@ import (
 	"github.com/birukbelay/gocmn/src/crypto"
 	"github.com/birukbelay/gocmn/src/util"
 	"github.com/danielgtaylor/huma/v2"
+	zlog "github.com/rs/zerolog/log"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
 )
@@ -89,7 +90,12 @@ func (m *AuthMiddleware) Authenticate() func(huma.Context, func(huma.Context)) {
 		}
 		// Redis Revocation Check
 		if m.revocation != nil && claims.SessionId != "" {
-			revoked, _ := m.revocation.IsRevoked(ctx.Context(), claims.SessionId)
+			revoked, rerr := m.revocation.IsRevoked(ctx.Context(), claims.SessionId)
+			if rerr != nil {
+				// fail closed: if we cannot tell, treat the session as revoked
+				zlog.Error().Err(rerr).Str("session_id", claims.SessionId).Msg("revocation check failed, rejecting request")
+				revoked = true
+			}
 			if revoked {
 				ctx.SetStatus(http.StatusUnauthorized)
 				_, _ = ctx.BodyWriter().Write([]byte("Session Revoked"))

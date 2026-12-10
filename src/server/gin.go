@@ -2,6 +2,8 @@ package server
 
 import (
 	"fmt"
+	"net"
+	"slices"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humagin"
@@ -22,18 +24,20 @@ type GinServer struct {
 func Create(host, port string) *GinServer {
 	router := gin.Default()
 	//router.Use(CORSMiddleware())
+	origins := []string{"*"}
 	router.Use(cors.New(cors.Config{
-		AllowOrigins:     []string{"*"},
-		AllowMethods:     []string{"PATCH", "GET", "POST", "PUT", "DELETE", "OPTIONS"},
-		AllowHeaders:     []string{"Origin", "Content-Type", "Authorization", "Content-Length"},
-		ExposeHeaders:    []string{"Content-Length"},
-		AllowCredentials: true,
+		AllowOrigins:  origins,
+		AllowMethods:  []string{"PATCH", "GET", "POST", "PUT", "DELETE", "OPTIONS"},
+		AllowHeaders:  []string{"Origin", "Content-Type", "Authorization", "Content-Length"},
+		ExposeHeaders: []string{"Content-Length"},
+		// credentials together with "*" is invalid; only enable for explicit origins
+		AllowCredentials: !slices.Contains(origins, "*"),
 		//AllowOriginFunc: func(origin string) bool {
 		//	return origin == "http://localhost:3000"
 		//},
 		//MaxAge: 12 * time.Hour,
 	}))
-	gin.SetMode(gin.DebugMode)
+	// gin mode is left to the GIN_MODE env var / the caller
 	router.GET("/", func(c *gin.Context) {
 		c.String(200, "holla")
 	})
@@ -65,13 +69,19 @@ func (s *GinServer) SetupMiddleware() {
 	// s.Engine.StaticFS("/static", http.FS(EmbeddedAssets))
 }
 
-func (s *GinServer) Listen() error {
+// ListenE starts the server and returns the error instead of panicking.
+func (s *GinServer) ListenE() error {
 	s.Engine.GET("/ping", func(c *gin.Context) {
 		c.String(200, "pong")
 	})
 	cmn.LogTrace("server started at", fmt.Sprintf("http://127.0.0.1:%s/docs", s.ServerPort))
-	err := s.Engine.Run(s.ServerHost + ":" + s.ServerPort)
+	return s.Engine.Run(net.JoinHostPort(s.ServerHost, s.ServerPort))
+}
 
+// Listen starts the server and panics on failure (legacy behaviour).
+// Prefer ListenE.
+func (s *GinServer) Listen() error {
+	err := s.ListenE()
 	if err != nil {
 		zlog.Panic().Err(err).Msg("listen Error")
 	}

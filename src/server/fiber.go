@@ -2,7 +2,12 @@ package server
 
 import (
 	"fmt"
+	"net"
+	"regexp"
+	"slices"
 	"time"
+
+	"github.com/oklog/ulid/v2"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humafiber"
@@ -26,32 +31,93 @@ type FiberServer struct {
 }
 type ServerOpt struct {
 	Origins []string
+
+	// Optional hardening knobs; zero means the default.
+	ReadTimeout  time.Duration // default 15s
+	WriteTimeout time.Duration // default 15s
+	IdleTimeout  time.Duration // default 60s
+	BodyLimit    int           // bytes, default 10MB
+	// DisableSecurityHeaders turns off the default X-Content-Type-Options,
+	// X-Frame-Options, Referrer-Policy and X-XSS-Protection headers.
+	DisableSecurityHeaders bool
+}
+
+const (
+	defaultReadTimeout  = 15 * time.Second
+	defaultWriteTimeout = 15 * time.Second
+	defaultIdleTimeout  = 60 * time.Second
+	defaultBodyLimit    = 10 * 1024 * 1024
+)
+
+// RequestIDHeader is the header used to propagate the request id.
+const RequestIDHeader = "X-Request-ID"
+
+// RequestIDKey is the fiber Locals key holding the request id.
+const RequestIDKey = "requestid"
+
+var requestIDRe = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`)
+
+// requestIDMiddleware propagates a sane incoming X-Request-ID or generates one.
+func requestIDMiddleware() fiber.Handler {
+	return func(c fiber.Ctx) error {
+		id := c.Get(RequestIDHeader)
+		if !requestIDRe.MatchString(id) {
+			id = ulid.Make().String()
+		}
+		c.Locals(RequestIDKey, id)
+		c.Set(RequestIDHeader, id)
+		return c.Next()
+	}
+}
+
+func securityHeaders() fiber.Handler {
+	return func(c fiber.Ctx) error {
+		c.Set("X-Content-Type-Options", "nosniff")
+		c.Set("X-Frame-Options", "DENY")
+		c.Set("X-XSS-Protection", "0") // modern browsers: disable IE's buggy auditor
+		c.Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		return c.Next()
+	}
+}
+
+func durOr(v, d time.Duration) time.Duration {
+	if v > 0 {
+		return v
+	}
+	return d
 }
 
 func CreateFiber(host, port string, opt ServerOpt) *FiberServer {
+	bodyLimit := opt.BodyLimit
+	if bodyLimit <= 0 {
+		bodyLimit = defaultBodyLimit
+	}
+	app := fiber.New(fiber.Config{
+		ReadTimeout:  durOr(opt.ReadTimeout, defaultReadTimeout),
+		WriteTimeout: durOr(opt.WriteTimeout, defaultWriteTimeout),
+		IdleTimeout:  durOr(opt.IdleTimeout, defaultIdleTimeout),
+		BodyLimit:    bodyLimit,
+	})
 
-	app := fiber.New()
+	app.Use(requestIDMiddleware())
+	if !opt.DisableSecurityHeaders {
+		app.Use(securityHeaders())
+	}
 
 	if len(opt.Origins) == 0 {
+		zlog.Warn().Msg("fiber server: no CORS origins configured, allowing any origin without credentials")
 		app.Use(cors.New())
 	} else {
+		wildcard := slices.Contains(opt.Origins, "*")
 		app.Use(cors.New(cors.Config{
-			AllowOrigins:     opt.Origins,
-			AllowHeaders:     []string{"Origin", "Content-Type", "Accept", "Authorization", "X-Requested-With"},
-			AllowMethods:     []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
-			AllowCredentials: true,
+			AllowOrigins: opt.Origins,
+			AllowHeaders: []string{"Origin", "Content-Type", "Accept", "Authorization", "X-Requested-With", RequestIDHeader},
+			AllowMethods: []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
+			// credentials together with "*" is invalid and unsafe
+			AllowCredentials: !wildcard,
+			ExposeHeaders:    []string{RequestIDHeader},
 		}))
-
 	}
-	// ── Security headers middleware ──
-	// app.Use(func(c fiber.Ctx) error {
-	// 	c.Set("X-Content-Type-Options", "nosniff")
-	// 	c.Set("X-Frame-Options", "DENY")
-	// 	c.Set("X-XSS-Protection", "0") // modern browsers — disable IE's buggy auditor
-	// 	c.Set("Referrer-Policy", "strict-origin-when-cross-origin")
-	// 	c.Set("Cache-Control", "no-store")
-	// 	return c.Next()
-	// })
 
 	app.Use(recover.New())
 
@@ -71,7 +137,6 @@ func CreateFiber(host, port string, opt ServerOpt) *FiberServer {
 			"buildTime":     version.BuildTime,
 			"buildTimeGmt3": buildTimeGmt3,
 			"commitSha":     version.CommitSHA,
-			"origin":        opt.Origins,
 		})
 	})
 
@@ -108,18 +173,24 @@ func (s *FiberServer) SetupHumaDocs() huma.API {
 	// s.Engine.StaticFS("/static", http.FS(EmbeddedAssets))
 }
 
+// Listen starts the server and panics on failure (legacy behaviour).
+// Prefer ListenE.
 func (s *FiberServer) Listen() error {
+	err := s.ListenE()
+	if err != nil {
+		zlog.Panic().Err(err).Msg("listen Error")
+	}
+	return err
+}
+
+// ListenE starts the server and returns the error instead of panicking.
+func (s *FiberServer) ListenE() error {
 
 	s.Engine.Get("/ping", func(c fiber.Ctx) error {
 		return c.SendString("pong!")
 	})
 	cmn.LogTrace("server started at", fmt.Sprintf("http://127.0.0.1:%s/docs", s.ServerPort))
-	err := s.Engine.Listen(s.ServerHost + ":" + s.ServerPort)
-
-	if err != nil {
-		zlog.Panic().Err(err).Msg("listen Error")
-	}
-	return err
+	return s.Engine.Listen(net.JoinHostPort(s.ServerHost, s.ServerPort))
 }
 
 //=======================  Deprecated
