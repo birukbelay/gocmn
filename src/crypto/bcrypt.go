@@ -10,9 +10,9 @@ func BcryptCreateHash(password string) (string, error) {
 	// Convert password string to byte slice
 	var passwordBytes = []byte(password)
 
-	// Hash password with Bcrypt's min cost
+	// Hash password with Bcrypt default cost (old MinCost hashes still verify)
 	hashedPasswordBytes, err := bcrypt.
-		GenerateFromPassword(passwordBytes, bcrypt.MinCost)
+		GenerateFromPassword(passwordBytes, bcrypt.DefaultCost)
 	return string(hashedPasswordBytes), err
 }
 
