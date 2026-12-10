@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -88,24 +90,42 @@ func ToPascalCase(input string) string {
 	return strings.Join(words, "")
 }
 
+const (
+	// DefaultPageLimit is used when no (or a negative) limit is given.
+	DefaultPageLimit = 20
+	// MaxPageLimit is the largest page size GetPagiValues returns.
+	MaxPageLimit = 100
+)
+
+var sortColumnRe = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?$`)
+
+// GetPagiValues returns safe sort/paging values. Limit is clamped to
+// 1..MaxPageLimit (DefaultPageLimit when 0 or negative), page is at least 1
+// (the returned offSet is the zero-based page index). The sort column must be
+// a plain identifier and, when pagi.AllowedSort is set, be listed in it;
+// otherwise it falls back to created_at. Direction is "asc" or "desc".
 func GetPagiValues(pagi dtos.PaginationInput) (orderedBy, sortDirection string, limit, offSet int) {
 	sortBy := "created_at"
-	//TODO
-	if pagi.SortBy != "" {
+	if pagi.SortBy != "" && sortColumnRe.MatchString(pagi.SortBy) {
 		sortBy = pagi.SortBy
+		if len(pagi.AllowedSort) > 0 && !slices.Contains(pagi.AllowedSort, pagi.SortBy) {
+			sortBy = "created_at"
+		}
 	}
 
-	sortDir := "asc"
-	if pagi.SortDir != "asc" {
-		// will make the default desc
-		sortDir = "desc"
+	sortDir := "desc"
+	if strings.EqualFold(pagi.SortDir, "asc") {
+		sortDir = "asc"
 	}
 	pagLimit := pagi.Limit
-	if pagi.Limit == 0 {
-		pagLimit = 20
+	switch {
+	case pagLimit <= 0:
+		pagLimit = DefaultPageLimit
+	case pagLimit > MaxPageLimit:
+		pagLimit = MaxPageLimit
 	}
 	offsets := pagi.Page - 1
-	if offsets < 1 {
+	if offsets < 0 {
 		offsets = 0
 	}
 	//page 3 means the offset is 2, page 1 is offset 0

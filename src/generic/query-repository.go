@@ -3,7 +3,6 @@ package generic
 import (
 	"context"
 	"errors"
-	"fmt"
 
 	"github.com/birukbelay/gocmn/src/dtos"
 	cmn "github.com/birukbelay/gocmn/src/logger"
@@ -78,10 +77,7 @@ func (u *GormRepo[T, D, F]) DbFetchManyWithOffset(ctx context.Context, filter D,
 
 	//========== .  Authorization & where Queries. ==========
 	if options != nil {
-		if options.AuthKey != nil && options.AuthVal != nil {
-			queryStr := fmt.Sprintf("%s = ?", *options.AuthKey)
-			query = query.Where(queryStr, options.AuthVal)
-		}
+		query = applyAuthScope(query, options)
 		if len(options.WhereQuery) > 0 {
 			for _, where := range options.WhereQuery {
 				query = query.Where(where.Query, where.Args...)
@@ -128,10 +124,7 @@ func (u *GormRepo[T, D, F]) DbGetOneByID(ctx context.Context, id string, options
 
 	//========== .  Authorization & where Queries. ==========
 	if options != nil {
-		if options.AuthKey != nil && options.AuthVal != nil {
-			queryStr := fmt.Sprintf("%s = ?", *options.AuthKey)
-			query = query.Where(queryStr, options.AuthVal)
-		}
+		query = applyAuthScope(query, options)
 		if len(options.WhereQuery) > 0 {
 			for _, where := range options.WhereQuery {
 				query = query.Where(where.Query, where.Args...)
@@ -161,10 +154,7 @@ func (u *GormRepo[T, D, F]) DbUpdateOneById(ctx context.Context, id string, body
 			query = query.Preload(pre)
 		}
 		//================.  Authorization Queries. ==========
-		if options.AuthKey != nil && options.AuthVal != nil {
-			queryStr := fmt.Sprintf("%s = ?", *options.AuthKey)
-			query = query.Where(queryStr, options.AuthVal)
-		}
+		query = applyAuthScope(query, options)
 
 	}
 	resp := query.Clauses(clause.Returning{}).Model(&result).Where("id = ?", id).Updates(body)
@@ -189,10 +179,7 @@ func (u *GormRepo[T, D, F]) DbDeleteOneById(ctx context.Context, id string, opti
 			query = query.Preload(pre)
 		}
 		//================.  Authorization Queries. ==========
-		if options.AuthKey != nil && options.AuthVal != nil {
-			queryStr := fmt.Sprintf("%s = ?", *options.AuthKey)
-			query = query.Where(queryStr, options.AuthVal)
-		}
+		query = applyAuthScope(query, options)
 	}
 
 	resp := query.Clauses(clause.Returning{}).Model(result).Where("id = ?", id).Delete(&result)
@@ -219,10 +206,7 @@ func (u *GormRepo[T, D, F]) DbGetOne(ctx context.Context, filter F, options *Opt
 
 	//========== .  Authorization & where Queries. ==========
 	if options != nil {
-		if options.AuthKey != nil && options.AuthVal != nil {
-			queryStr := fmt.Sprintf("%s = ?", *options.AuthKey)
-			query = query.Where(queryStr, options.AuthVal)
-		}
+		query = applyAuthScope(query, options)
 		if len(options.WhereQuery) > 0 {
 			for _, where := range options.WhereQuery {
 				query = query.Where(where.Query, where.Args...)
@@ -251,10 +235,7 @@ func (u *GormRepo[T, D, F]) DbCount(ctx context.Context, filter F, options *Opt)
 			cntQuery = cntQuery.Debug()
 		}
 		//================.  Authorization Queries. ==========
-		if options.AuthKey != nil && options.AuthVal != nil {
-			queryStr := fmt.Sprintf("%s = ?", *options.AuthKey)
-			cntQuery = cntQuery.Where(queryStr, options.AuthVal)
-		}
+		cntQuery = applyAuthScope(cntQuery, options)
 		if len(options.WhereQuery) > 0 {
 			for _, where := range options.WhereQuery {
 				cntQuery = cntQuery.Where(where.Query, where.Args...)

@@ -41,10 +41,7 @@ func DbFetchManyWithOffset[T any](u *gorm.DB, ctx context.Context, filter any, p
 
 	//========== .  Authorization & where Queries. ==========
 	if options != nil {
-		if options.AuthKey != nil && options.AuthVal != nil {
-			queryStr := fmt.Sprintf("%s = ?", *options.AuthKey)
-			query = query.Where(queryStr, options.AuthVal)
-		}
+		query = applyAuthScope(query, options)
 		if len(options.WhereQuery) > 0 {
 			for _, where := range options.WhereQuery {
 				query = query.Where(where.Query, where.Args...)
@@ -89,10 +86,7 @@ func DbFetchManyWithCursor[T any](u *gorm.DB, ctx context.Context, filter any, p
 	query := u.WithContext(ctx).Where(filter)
 	//================.  Authorization Queries. ==========
 	if options != nil {
-		if options.AuthKey != nil && options.AuthVal != nil {
-			queryStr := fmt.Sprintf("%s = ?", *options.AuthKey)
-			query = query.Where(queryStr, options.AuthVal)
-		}
+		query = applyAuthScope(query, options)
 		if len(options.WhereQuery) > 0 {
 			for _, where := range options.WhereQuery {
 				query = query.Where(where.Query, where.Args...)
@@ -149,10 +143,7 @@ func DbGetOne[T any](u *gorm.DB, ctx context.Context, filter any, options *Opt) 
 
 	//========== .  Authorization & where Queries. ==========
 	if options != nil {
-		if options.AuthKey != nil && options.AuthVal != nil {
-			queryStr := fmt.Sprintf("%s = ?", *options.AuthKey)
-			query = query.Where(queryStr, options.AuthVal)
-		}
+		query = applyAuthScope(query, options)
 		if len(options.WhereQuery) > 0 {
 			for _, where := range options.WhereQuery {
 				query = query.Where(where.Query, where.Args...)
@@ -185,10 +176,7 @@ func DbCount[T any](u *gorm.DB, ctx context.Context, filter any, options *Opt) (
 			cntQuery = cntQuery.Debug()
 		}
 		//================.  Authorization Queries. ==========
-		if options.AuthKey != nil && options.AuthVal != nil {
-			queryStr := fmt.Sprintf("%s = ?", *options.AuthKey)
-			cntQuery = cntQuery.Where(queryStr, options.AuthVal)
-		}
+		cntQuery = applyAuthScope(cntQuery, options)
 		if len(options.WhereQuery) > 0 {
 			for _, where := range options.WhereQuery {
 				cntQuery = cntQuery.Where(where.Query, where.Args...)
@@ -212,10 +200,7 @@ func DbFetchWihtIn[T any](u *gorm.DB, ctx context.Context, inKey string, names [
 	query = query.Where(fmt.Sprintf("%s IN (?)", inKey), names)
 	//================.  Authorization Queries. ==========
 	if options != nil {
-		if options.AuthKey != nil && options.AuthVal != nil {
-			queryStr := fmt.Sprintf("%s = ?", *options.AuthKey)
-			query = query.Where(queryStr, options.AuthVal)
-		}
+		query = applyAuthScope(query, options)
 	}
 	//use a differnet session after this
 	query = query.Session(&gorm.Session{})
@@ -339,10 +324,7 @@ func DbUpdateByFilter[T any](u *gorm.DB, ctx context.Context, filter, updateDto 
 			query = query.Preload(pre)
 		}
 		//================.  Authorization Queries. ==========
-		if options.AuthKey != nil && options.AuthVal != nil {
-			queryStr := fmt.Sprintf("%s = ?", *options.AuthKey)
-			query = query.Where(queryStr, options.AuthVal)
-		}
+		query = applyAuthScope(query, options)
 
 	}
 	resp := query.Clauses(clause.Returning{}).Model(&result).Where(filter).Updates(updateDto)
@@ -364,10 +346,7 @@ func DbUpsertOneAllFields[T any](u *gorm.DB, ctx context.Context, value any, col
 	query := u.WithContext(ctx)
 	if options != nil {
 		//================.  Authorization Queries. ==========
-		if options.AuthKey != nil && options.AuthVal != nil {
-			queryStr := fmt.Sprintf("%s = ?", *options.AuthKey)
-			query = query.Where(queryStr, options.AuthVal)
-		}
+		query = applyAuthScope(query, options)
 		if options.Debug {
 			query = query.Debug()
 		}
@@ -400,10 +379,7 @@ func DbUpsertOneListedFields[T any](u *gorm.DB, ctx context.Context, value any, 
 			query = query.Preload(pre)
 		}
 		//================.  Authorization Queries. ==========
-		if options.AuthKey != nil && options.AuthVal != nil {
-			queryStr := fmt.Sprintf("%s = ?", *options.AuthKey)
-			query = query.Where(queryStr, options.AuthVal)
-		}
+		query = applyAuthScope(query, options)
 
 	}
 	resp := query.Clauses(clause.OnConflict{
@@ -429,10 +405,7 @@ func DbUpsertManyWithValues[T any](u *gorm.DB, ctx context.Context, value any, o
 		query = query.Debug()
 	}
 	//================.  Authorization Queries. ==========
-	if options.AuthKey != nil && options.AuthVal != nil {
-		queryStr := fmt.Sprintf("%s = ?", *options.AuthKey)
-		query = query.Where(queryStr, options.AuthVal)
-	}
+	query = applyAuthScope(query, &options)
 
 	for _, pre := range options.Preloads {
 		query = query.Preload(pre)
@@ -466,10 +439,7 @@ func DbDeleteByFilter[T any](u *gorm.DB, ctx context.Context, filter any, option
 			query = query.Preload(pre)
 		}
 		//================.  Authorization Queries. ==========
-		if options.AuthKey != nil && options.AuthVal != nil {
-			queryStr := fmt.Sprintf("%s = ?", *options.AuthKey)
-			query = query.Where(queryStr, options.AuthVal)
-		}
+		query = applyAuthScope(query, options)
 	}
 
 	resp := query.Clauses(clause.Returning{}).Model(result).Where(util.UnwrapAny(filter)).Delete(&result)
@@ -509,10 +479,7 @@ func DbCreateMany[T any](u *gorm.DB, ctx context.Context, value any, options *Op
 			query = query.Preload(pre)
 		}
 		//================.  Authorization Queries. ==========
-		if options.AuthKey != nil && options.AuthVal != nil {
-			queryStr := fmt.Sprintf("%s = ?", *options.AuthKey)
-			query = query.Where(queryStr, options.AuthVal)
-		}
+		query = applyAuthScope(query, options)
 
 	}
 	resp := query.Clauses(clause.OnConflict{DoNothing: true}, clause.Returning{}).Model(&result).Create(&result)
@@ -536,10 +503,7 @@ func DbUpdateMany[T any](u *gorm.DB, ctx context.Context, filter, updateDto any,
 			query = query.Preload(pre)
 		}
 		//================.  Authorization Queries. ==========
-		if options.AuthKey != nil && options.AuthVal != nil {
-			queryStr := fmt.Sprintf("%s = ?", *options.AuthKey)
-			query = query.Where(queryStr, options.AuthVal)
-		}
+		query = applyAuthScope(query, options)
 
 	}
 	resp := query.Clauses(clause.Returning{}).Model(&result).Where(filter).Updates(updateDto)
@@ -566,10 +530,7 @@ func DbDeleteMany[T any](u *gorm.DB, ctx context.Context, filter any, options *O
 			query = query.Preload(pre)
 		}
 		//================.  Authorization Queries. ==========
-		if options.AuthKey != nil && options.AuthVal != nil {
-			queryStr := fmt.Sprintf("%s = ?", *options.AuthKey)
-			query = query.Where(queryStr, options.AuthVal)
-		}
+		query = applyAuthScope(query, options)
 
 	}
 	resp := query.Model(result).Where(util.UnwrapAny(filter)).Delete(&result)
