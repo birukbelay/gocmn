@@ -1,7 +1,6 @@
 package smtp
 
 import (
-	"bytes"
 	"crypto/tls"
 	"net/smtp"
 
@@ -18,34 +17,10 @@ func (sSender *SmtpSender) SendOneEmailToBulkWithBCC(fromEmail string, toEmails 
 	// Set up SMTP server configuration
 	auth := smtp.PlainAuth("", fromEmail, sSender.Password, sSender.Host)
 
-	// Create the email message with BCC (no visible recipients)
-	headers := make(map[string]string)
-	headers["From"] = fromEmail
-	headers["To"] = fromEmail // Send to self to avoid empty To field
-	headers["Subject"] = subject
-	headers["MIME-Version"] = "1.0"
-	headers["Content-Type"] = "text/html; charset=\"utf-8\""
-
-	// Build the message
-	var msg bytes.Buffer
-	for k, v := range headers {
-		msg.WriteString(k)
-		msg.WriteString(": ")
-		msg.WriteString(v)
-		msg.WriteString("\r\n")
-	}
-	msg.WriteString("\r\n")
-	msg.WriteString(body)
-
-	// Send the email to all recipients as BCC (they won't see each other)
-	err := smtp.SendMail(
-		sSender.Host+":"+sSender.Port,
-		auth,
-		fromEmail,
-		toEmails, // These become BCC recipients
-		msg.Bytes(),
-	)
-	return err
+	fromEmail = sanitizeHeader(fromEmail)
+	// To is the sender (recipients are BCC) to avoid an empty To field
+	msg := buildMessage(fromEmail, fromEmail, subject, body)
+	return sendMail(sSender.Host, sSender.Port, auth, fromEmail, sanitizeAll(toEmails), msg)
 }
 
 // SendMultipleEmails sends emails to multiple recipients using a single SMTP connection
@@ -60,7 +35,7 @@ func (sSender *SmtpSender) SendMultipleEmailsWithBody(emailFields []email.EmailF
 	auth := smtp.PlainAuth("", sSender.From, sSender.Password, sSender.Host)
 
 	// Establish connection to SMTP server
-	client, err := smtp.Dial(sSender.Host + ":" + sSender.Port)
+	client, err := dial(sSender.Host, sSender.Port)
 	if err != nil {
 		return err
 	}
@@ -82,12 +57,12 @@ func (sSender *SmtpSender) SendMultipleEmailsWithBody(emailFields []email.EmailF
 	// Send emails using the same connection
 	for _, fields := range emailFields {
 		// Set sender
-		if err = client.Mail(fields.From); err != nil {
+		if err = client.Mail(sanitizeHeader(fields.From)); err != nil {
 			return err
 		}
 
 		// Set recipient
-		if err = client.Rcpt(fields.To); err != nil {
+		if err = client.Rcpt(sanitizeHeader(fields.To)); err != nil {
 			return err
 		}
 
@@ -97,27 +72,10 @@ func (sSender *SmtpSender) SendMultipleEmailsWithBody(emailFields []email.EmailF
 			return err
 		}
 
-		// Create the email message
-		headers := make(map[string]string)
-		headers["From"] = fields.From
-		headers["To"] = fields.To
-		headers["Subject"] = fields.Subject
-		headers["MIME-Version"] = "1.0"
-		headers["Content-Type"] = "text/html; charset=\"utf-8\""
-
-		// Build and write the message
-		var msg bytes.Buffer
-		for k, v := range headers {
-			msg.WriteString(k)
-			msg.WriteString(": ")
-			msg.WriteString(v)
-			msg.WriteString("\r\n")
-		}
-		msg.WriteString("\r\n")
-		msg.WriteString(fields.Body)
+		msg := buildMessage(fields.From, fields.To, fields.Subject, fields.Body)
 
 		// Write message and close
-		if _, err = writer.Write(msg.Bytes()); err != nil {
+		if _, err = writer.Write(msg); err != nil {
 			writer.Close()
 			return err
 		}

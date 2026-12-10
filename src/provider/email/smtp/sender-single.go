@@ -1,46 +1,17 @@
 package smtp
 
 import (
-	"bytes"
 	"net/smtp"
 
 	"github.com/birukbelay/gocmn/src/provider/email"
 )
 
-// SendEmail sends an email using Gmail SMTP
+// SendEmailT sends an HTML email over SMTP. Header values are stripped of
+// CR/LF and the subject is RFC 2047 encoded.
 func (sSender *SmtpSender) SendEmailT(fields email.EmailFields, body string) error {
-
-	// Set up SMTP server configuration
-	// smtpHost := "smtp.gmail.com"
-	// smtpPort := "587"
-	auth := smtp.PlainAuth("", fields.From, sSender.Password, sSender.Host)
-
-	// Create the email message
-	headers := make(map[string]string)
-	headers["From"] = fields.From
-	headers["To"] = fields.To
-	headers["Subject"] = fields.Subject
-	headers["MIME-Version"] = "1.0"
-	headers["Content-Type"] = "text/html; charset=\"utf-8\""
-
-	// Build the message
-	var msg bytes.Buffer
-	for k, v := range headers {
-		msg.WriteString(k)
-		msg.WriteString(": ")
-		msg.WriteString(v)
-		msg.WriteString("\r\n")
-	}
-	msg.WriteString("\r\n")
-	msg.WriteString(body)
-
-	// Send the email
-	err := smtp.SendMail(
-		sSender.Host+":"+sSender.Port,
-		auth,
-		fields.From,
-		[]string{fields.To},
-		msg.Bytes(),
-	)
-	return err
+	from := sanitizeHeader(fields.From)
+	to := sanitizeHeader(fields.To)
+	auth := smtp.PlainAuth("", from, sSender.Password, sSender.Host)
+	msg := buildMessage(from, to, fields.Subject, body)
+	return sendMail(sSender.Host, sSender.Port, auth, from, []string{to}, msg)
 }
