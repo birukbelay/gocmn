@@ -24,6 +24,13 @@ type SqlDbConfig struct {
 	SqlPort  string `koanf:"SQL_PORT"`
 	Driver   string `koanf:"SQL_DRIVER"`
 	SSLMode  string `koanf:"SSL_MODE"`
+
+	// Optional connection pool settings; zero means "use the default"
+	// (25 open, 5 idle, 30m lifetime, 5m idle time).
+	MaxOpenConns    int `koanf:"SQL_MAX_OPEN_CONNS"`
+	MaxIdleConns    int `koanf:"SQL_MAX_IDLE_CONNS"`
+	ConnMaxLifetime int `koanf:"SQL_CONN_MAX_LIFETIME_SEC"`
+	ConnMaxIdleTime int `koanf:"SQL_CONN_MAX_IDLE_TIME_SEC"`
 }
 type KeyValConfig struct {
 	KVDbName   int    `koanf:"KV_DB"`
