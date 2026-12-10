@@ -3,8 +3,7 @@ package dtos
 import (
 	"net/http"
 
-	"github.com/danielgtaylor/huma/v2"
-
+	"github.com/birukbelay/gocmn/src/httpx"
 	cmn "github.com/birukbelay/gocmn/src/logger"
 )
 
@@ -13,12 +12,12 @@ import (
 // PHumaReturn returns a paginated huma response
 func PHumaReturn[T any](resp PResp[T], err error) (*HumaResponse[PResp[T]], error) {
 	if err != nil {
-		cmn.LogTraceN("error happned", err.Error(), 3)
+		cmn.LogTraceN("error happned", err.Error(), 3) //server log only
 
 		return &HumaResponse[PResp[T]]{
 			Status: resp.Status,
 			Body:   resp,
-		}, huma.NewError(resp.Status, resp.Error, err)
+		}, humaErr(resp.Status, resp.Error, err)
 	}
 	return &HumaResponse[PResp[T]]{
 		Status: resp.Status,
@@ -32,7 +31,7 @@ func PHumaErr[T any](err string, status int) (*HumaResponse[PResp[T]], error) {
 	return &HumaResponse[PResp[T]]{
 		Status: status,
 		// Body:   *resp,
-	}, huma.NewError(status, err)
+	}, humaErr(status, err)
 
 }
 
@@ -48,10 +47,10 @@ func HumaReturnTS[T any](item T, status int, err error) (*HumaResponse[GResp[T]]
 		return &HumaResponse[GResp[T]]{
 			Status: status,
 			Body: GResp[T]{
-				Status: 400,
-				Error:  err.Error(),
+				Status: status,
+				Error:  safeMsg(status, err),
 			},
-		}, huma.NewError(status, err.Error(), err)
+		}, humaErr(status, err.Error(), err)
 	}
 	return &HumaResponse[GResp[T]]{
 		Status: status,
@@ -66,12 +65,12 @@ func HumaReturnTS[T any](item T, status int, err error) (*HumaResponse[GResp[T]]
 // HumaReturnG accepts Gresp, err
 func HumaReturnG[T any](resp GResp[T], err error) (*HumaResponse[GResp[T]], error) {
 	if err != nil {
-		cmn.LogTraceN("error happned", err.Error(), 3)
+		cmn.LogTraceN("error happned", err.Error(), 3) //server log only
 
 		return &HumaResponse[GResp[T]]{
 			Status: resp.Status,
 			Body:   resp,
-		}, huma.NewError(resp.Status, resp.Error, err)
+		}, humaErr(resp.Status, resp.Error, err)
 	}
 	return &HumaResponse[GResp[T]]{
 		Status: resp.Status,
@@ -81,12 +80,12 @@ func HumaReturnG[T any](resp GResp[T], err error) (*HumaResponse[GResp[T]], erro
 
 func HumaReturnGWithCookie[T any](resp GResp[T], err error, cookie []http.Cookie) (*HumaResponse[GResp[T]], error) {
 	if err != nil {
-		cmn.LogTraceN("error happned", err.Error(), 3)
+		cmn.LogTraceN("error happned", err.Error(), 3) //server log only
 
 		return &HumaResponse[GResp[T]]{
 			Status: resp.Status,
 			Body:   resp,
-		}, huma.NewError(resp.Status, resp.Error, err)
+		}, humaErr(resp.Status, resp.Error, err)
 	}
 	return &HumaResponse[GResp[T]]{
 		Status:    resp.Status,
@@ -103,7 +102,7 @@ func HumaReturnSE[T any](status int, errMsg string) (*HumaResponse[GResp[T]], er
 			Status: status,
 			Error:  errMsg,
 		},
-	}, huma.NewError(status, errMsg)
+	}, humaErr(status, errMsg)
 }
 
 // =====================    unused   ==========================
@@ -127,20 +126,19 @@ func ReturnBody[T any](item T, status int) *HumaResponse[T] {
 	}
 }
 
-//=====================  TO depricate
-
-// GHumaReturn accepts pointer, and return huma with GResp: TO DEPRICATE
-func GHumaReturn[T any](resp *GResp[T], err error) (*HumaResponse[GResp[T]], error) {
-	if err != nil {
-		cmn.LogTraceN("error happned", err.Error(), 3)
-
-		return &HumaResponse[GResp[T]]{
-			Status: resp.Status,
-			Body:   *resp,
-		}, huma.NewError(resp.Status, resp.Error, err)
+// humaErr builds the problem+json error for a handler return. A status below
+// 400 (a controller that returned an error without classifying it) is a 500.
+// For 5xx the cause is logged, never sent.
+func humaErr(status int, msg string, causes ...error) error {
+	if status < http.StatusBadRequest {
+		status = http.StatusInternalServerError
 	}
-	return &HumaResponse[GResp[T]]{
-		Status: resp.Status,
-		Body:   *resp,
-	}, err
+	return httpx.NewError(status, msg, causes...)
+}
+
+func safeMsg(status int, err error) string {
+	if status >= http.StatusInternalServerError {
+		return http.StatusText(status)
+	}
+	return err.Error()
 }

@@ -11,6 +11,7 @@ import (
 	"github.com/gin-gonic/gin"
 	zlog "github.com/rs/zerolog/log"
 
+	"github.com/birukbelay/gocmn/src/httpx"
 	cmn "github.com/birukbelay/gocmn/src/logger"
 )
 
@@ -50,7 +51,9 @@ func Create(host, port string) *GinServer {
 	config.DefaultFormat = "application/json"
 	config.DocsPath = ""
 
+	httpx.Configure(&config)
 	humaRouter := humagin.New(router, config)
+	humaRouter.UseMiddleware(httpx.Correlate())
 	router.GET("/docs", ServGinDoc)
 	//huma.AutoRegister(humaRouter, As{})
 

@@ -36,7 +36,7 @@ func DbFetchManyWithOffset[T any](u *gorm.DB, ctx context.Context, filter any, p
 	//start & end date
 	query, err := addStartEndDate(query, pagi.StartDate, pagi.EndDate)
 	if err != nil {
-		return dtos.PInternalErrS[[]T](err.Error()), err
+		return badInputP[[]T]("invalid_date_range", "start_date or end_date is not a valid date.", err)
 	}
 
 	//========== .  Authorization & where Queries. ==========
@@ -63,7 +63,7 @@ func DbFetchManyWithOffset[T any](u *gorm.DB, ctx context.Context, filter any, p
 	resp := query.Limit(limit + 1).Offset(page * limit).Find(&lst)
 	if resp.Error != nil {
 		log.Err(resp.Error).Msg("fetch Error")
-		return dtos.PInternalErrS[[]T](resp.Error.Error()), resp.Error
+		return dbFailP[[]T](ctx, resp.Error)
 	}
 	hasMore := false
 	if len(lst) > limit {
@@ -74,7 +74,7 @@ func DbFetchManyWithOffset[T any](u *gorm.DB, ctx context.Context, filter any, p
 	var count int64
 	cnt := query.Count(&count)
 	if cnt.Error != nil {
-		return dtos.PInternalErrS[[]T](cnt.Error.Error()), cnt.Error
+		return dbFailP[[]T](ctx, cnt.Error)
 	}
 
 	return dtos.ReturnOffsetPaginatedS(lst, count, hasMore, resp.RowsAffected), nil
@@ -105,24 +105,24 @@ func DbFetchManyWithCursor[T any](u *gorm.DB, ctx context.Context, filter any, p
 
 	query, orderString, forward, err := CreateCursorQuery(query, pagi.Cursor, orderString, sortDir)
 	if err != nil {
-		return dtos.PInternalErrS[[]T](err.Error()), err
+		return badInputP[[]T]("invalid_cursor", "The cursor is not valid.", err)
 	}
 	//use a differnet session after this
 	query = query.Session(&gorm.Session{})
 	resp := query.Model(dataList).Limit(limit + 1).Order(orderString).Find(&dataList)
 	if resp.Error != nil {
-		return dtos.PInternalErrS[[]T](resp.Error.Error()), resp.Error
+		return dbFailP[[]T](ctx, resp.Error)
 	}
 
 	var count int64
 	cnt := query.Model(dataList).Count(&count)
 	if cnt.Error != nil {
-		return dtos.PInternalErrS[[]T](cnt.Error.Error()), cnt.Error
+		return dbFailP[[]T](ctx, cnt.Error)
 	}
 	//create Cursors For Pagination
 	cursor, newDataLst, err := CreateCursor(limit, forward, dataList, orderedBy, pagi.Cursor)
 	if err != nil {
-		return dtos.PInternalErrS[[]T](err.Error()), err
+		return dbFailP[[]T](ctx, err)
 	}
 
 	return dtos.ReturnCursorPaginatedS(newDataLst, cursor, count, resp.RowsAffected), nil
@@ -154,10 +154,10 @@ func DbGetOne[T any](u *gorm.DB, ctx context.Context, filter any, options *Opt) 
 	resp := query.Take(result)
 	if resp.Error != nil {
 		if errors.Is(resp.Error, gorm.ErrRecordNotFound) {
-			return dtos.NotFoundErrS[T](resp.Error.Error()), resp.Error
+			return dbFail[T](ctx, resp.Error)
 		}
 		//cmn.LogTrace("the error is", resp)
-		return dtos.InternalErrMS[T](resp.Error.Error()), resp.Error
+		return dbFail[T](ctx, resp.Error)
 	}
 	return dtos.SuccessOkCode(*result, respC.Success, resp.RowsAffected), nil
 }
@@ -188,7 +188,7 @@ func DbCount[T any](u *gorm.DB, ctx context.Context, filter any, options *Opt) (
 	cntQuery = AddNotInQueries(cntQuery, options)
 	cnt := cntQuery.Model(mdl).Where(filter).Count(&count)
 	if cnt.Error != nil {
-		return dtos.InternalErrMS[int64](cnt.Error.Error()), cnt.Error
+		return dbFail[int64](ctx, cnt.Error)
 	}
 	return dtos.SuccessOkCode(count, respC.Success, cnt.RowsAffected), nil
 }
@@ -206,13 +206,13 @@ func DbFetchWihtIn[T any](u *gorm.DB, ctx context.Context, inKey string, names [
 	query = query.Session(&gorm.Session{})
 	resp := query.Model(dataList).Find(&dataList)
 	if resp.Error != nil {
-		return dtos.PInternalErrS[[]T](resp.Error.Error()), resp.Error
+		return dbFailP[[]T](ctx, resp.Error)
 	}
 
 	var count int64
 	cnt := query.Model(dataList).Count(&count)
 	if cnt.Error != nil {
-		return dtos.PInternalErrS[[]T](cnt.Error.Error()), cnt.Error
+		return dbFailP[[]T](ctx, cnt.Error)
 	}
 
 	return dtos.ReturnOffsetPaginatedS(dataList, count, true, resp.RowsAffected), nil
@@ -239,7 +239,7 @@ func DbCreateOne[T any](u *gorm.DB, ctx context.Context, value any, options *Opt
 	}
 	resp := query.Model(&result).Create(&result)
 	if resp.Error != nil {
-		return dtos.InternalErrMS[T](resp.Error.Error()), resp.Error
+		return dbFail[T](ctx, resp.Error)
 	}
 	return dtos.SuccessCreated(*result, resp.RowsAffected), nil
 }
@@ -258,7 +258,7 @@ func DbCreateOneT[T any](u *gorm.DB, ctx context.Context, value T, options *Opt)
 	}
 	resp := query.Model(&value).Create(&value)
 	if resp.Error != nil {
-		return dtos.InternalErrMS[T](resp.Error.Error()), resp.Error
+		return dbFail[T](ctx, resp.Error)
 	}
 	return dtos.SuccessCreated(value, resp.RowsAffected), nil
 }
@@ -279,7 +279,7 @@ func DbFirstOrCreate[T any](u *gorm.DB, ctx context.Context, value any, options 
 	}
 	resp := query.Model(&result).FirstOrCreate(&result)
 	if resp.Error != nil {
-		return dtos.InternalErrMS[T](resp.Error.Error()), resp.Error
+		return dbFail[T](ctx, resp.Error)
 	}
 	return dtos.SuccessCreated(*result, resp.RowsAffected), nil
 }
@@ -298,7 +298,7 @@ func DbFirstOrCreateT[T any](u *gorm.DB, ctx context.Context, value T, options *
 	}
 	resp := query.Model(&value).FirstOrCreate(&value)
 	if resp.Error != nil {
-		return dtos.InternalErrMS[T](resp.Error.Error()), resp.Error
+		return dbFail[T](ctx, resp.Error)
 	}
 	return dtos.SuccessCreated(value, resp.RowsAffected), nil
 }
@@ -329,12 +329,12 @@ func DbUpdateByFilter[T any](u *gorm.DB, ctx context.Context, filter, updateDto 
 	}
 	resp := query.Clauses(clause.Returning{}).Model(&result).Where(filter).Updates(updateDto)
 	if resp.Error != nil {
-		return dtos.InternalErrMS[T](resp.Error.Error()), resp.Error
+		return dbFail[T](ctx, resp.Error)
 	}
 	if resp.RowsAffected == 0 {
-		return dtos.NotModifiedErr[T](respC.NoRecordsUpdated.Msg()), errors.New(respC.NoRecordsUpdated.Msg())
+		return dbNoRows[T](respC.NoRecordsUpdated.Msg())
 	}
-	return dtos.SuccessCreatedCode(*result, respC.UpdateSuccess, resp.RowsAffected), nil
+	return dtos.SuccessOkCode(*result, respC.UpdateSuccess, resp.RowsAffected), nil
 }
 
 // DbUpsertOneAllFields Update all, on conflict of these columns, use DbUpsertOneListedFields for more control
@@ -359,7 +359,7 @@ func DbUpsertOneAllFields[T any](u *gorm.DB, ctx context.Context, value any, col
 		UpdateAll: true,
 	}, clause.Returning{}).Model(&result).Create(&result)
 	if resp.Error != nil {
-		return dtos.InternalErrMS[T](resp.Error.Error()), resp.Error
+		return dbFail[T](ctx, resp.Error)
 	}
 	return dtos.SuccessCreated(*result, resp.RowsAffected), nil
 }
@@ -387,7 +387,7 @@ func DbUpsertOneListedFields[T any](u *gorm.DB, ctx context.Context, value any, 
 		DoUpdates: clause.AssignmentColumns(updateCols),
 	}).Model(&result).Create(&result)
 	if resp.Error != nil {
-		return dtos.InternalErrMS[T](resp.Error.Error()), resp.Error
+		return dbFail[T](ctx, resp.Error)
 	}
 	return dtos.SuccessCreated(*result, resp.RowsAffected), nil
 }
@@ -397,7 +397,7 @@ func DbUpsertOneListedFields[T any](u *gorm.DB, ctx context.Context, value any, 
 func DbUpsertManyWithValues[T any](u *gorm.DB, ctx context.Context, value any, options Opt) (dtos.GResp[[]T], error) {
 	var result []T
 	if err := mapstructure.Decode(value, &result); err != nil {
-		return dtos.InternalErrMS[[]T](err.Error()), err
+		return dbFail[[]T](ctx, err)
 	}
 
 	query := u.WithContext(ctx)
@@ -415,7 +415,7 @@ func DbUpsertManyWithValues[T any](u *gorm.DB, ctx context.Context, value any, o
 		DoUpdates: clause.AssignmentColumns(options.UpdateColumns),
 	}, clause.Returning{}).Model(&result).Create(&result)
 	if resp.Error != nil {
-		return dtos.InternalErrMS[[]T](resp.Error.Error()), resp.Error
+		return dbFail[[]T](ctx, resp.Error)
 	}
 	return dtos.SuccessCreated(result, resp.RowsAffected), nil
 }
@@ -446,15 +446,15 @@ func DbDeleteByFilter[T any](u *gorm.DB, ctx context.Context, filter any, option
 
 	if resp.Error != nil {
 		if errors.Is(resp.Error, gorm.ErrRecordNotFound) {
-			return dtos.NotFoundErrS[T](resp.Error.Error()), resp.Error
+			return dbFail[T](ctx, resp.Error)
 		}
 		cmn.ErrorCtx(ctx, "Delete Error", resp, nil)
-		return dtos.NotFoundErrS[T](resp.Error.Error()), resp.Error
+		return dbFail[T](ctx, resp.Error)
 	}
 	if resp.RowsAffected == 0 {
-		return dtos.NotModifiedErr[T]("NO records were deleted"), errors.New("NO records were deleted")
+		return dbNoRows[T]("NO records were deleted")
 	}
-	return dtos.SuccessCreatedCode(*result, respC.DeleteSuccess, resp.RowsAffected), nil
+	return dtos.SuccessOkCode(*result, respC.DeleteSuccess, resp.RowsAffected), nil
 
 }
 func DbDeleteOneById[T any](u *gorm.DB, ctx context.Context, id string, options *Opt) (dtos.GResp[T], error) {
@@ -468,7 +468,7 @@ func DbDeleteOneById[T any](u *gorm.DB, ctx context.Context, id string, options 
 func DbCreateMany[T any](u *gorm.DB, ctx context.Context, value any, options *Opt) (dtos.GResp[[]T], error) {
 	var result []T
 	if err := mapstructure.Decode(value, &result); err != nil {
-		return dtos.InternalErrMS[[]T](err.Error()), err
+		return dbFail[[]T](ctx, err)
 	}
 	query := u.WithContext(ctx)
 	if options != nil {
@@ -484,7 +484,7 @@ func DbCreateMany[T any](u *gorm.DB, ctx context.Context, value any, options *Op
 	}
 	resp := query.Clauses(clause.OnConflict{DoNothing: true}, clause.Returning{}).Model(&result).Create(&result)
 	if resp.Error != nil {
-		return dtos.InternalErrMS[[]T](resp.Error.Error()), resp.Error
+		return dbFail[[]T](ctx, resp.Error)
 	}
 	return dtos.SuccessCreated(result, resp.RowsAffected), nil
 }
@@ -508,12 +508,12 @@ func DbUpdateMany[T any](u *gorm.DB, ctx context.Context, filter, updateDto any,
 	}
 	resp := query.Clauses(clause.Returning{}).Model(&result).Where(filter).Updates(updateDto)
 	if resp.Error != nil {
-		return dtos.InternalErrMS[int64](resp.Error.Error()), resp.Error
+		return dbFail[int64](ctx, resp.Error)
 	}
 	if resp.RowsAffected == 0 {
-		return dtos.NotModifiedErr[int64](respC.NoRecordsUpdated.Msg()), errors.New(respC.NoRecordsUpdated.Msg())
+		return dbNoRows[int64](respC.NoRecordsUpdated.Msg())
 	}
-	return dtos.SuccessCreatedCode(resp.RowsAffected, respC.UpdateSuccess, resp.RowsAffected), nil
+	return dtos.SuccessOkCode(resp.RowsAffected, respC.UpdateSuccess, resp.RowsAffected), nil
 }
 
 func DbDeleteMany[T any](u *gorm.DB, ctx context.Context, filter any, options *Opt) (dtos.GResp[int64], error) {
@@ -537,14 +537,14 @@ func DbDeleteMany[T any](u *gorm.DB, ctx context.Context, filter any, options *O
 
 	if resp.Error != nil {
 		if errors.Is(resp.Error, gorm.ErrRecordNotFound) {
-			return dtos.NotFoundErrS[int64](resp.Error.Error()), resp.Error
+			return dbFail[int64](ctx, resp.Error)
 		}
 		//cmn.LogTrace("the error is", resp)
-		return dtos.InternalErrMS[int64](resp.Error.Error()), resp.Error
+		return dbFail[int64](ctx, resp.Error)
 	}
 	if resp.RowsAffected == 0 {
-		return dtos.NotModifiedErr[int64]("NO records were deleted"), errors.New("NO records were deleted")
+		return dbNoRows[int64]("NO records were deleted")
 	}
-	return dtos.SuccessCreatedCode(resp.RowsAffected, respC.DeleteSuccess, resp.RowsAffected), nil
+	return dtos.SuccessOkCode(resp.RowsAffected, respC.DeleteSuccess, resp.RowsAffected), nil
 
 }

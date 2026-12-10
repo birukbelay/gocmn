@@ -172,6 +172,8 @@ func resolveOperationID(opID consts.OperationId, basePath, action string) string
 // SetupAuthCrudRoutes sets up standard CRUD routes for a generic auth controller.
 // Routes are disabled by default; only actions specified in allowedRoutes are registered.
 // StrategyAuth uses Auth* handlers; StrategyNoAuth uses UnAuth* handlers.
+// A successful create answers 201 with a Location header (BasePath/<id>); update and
+// delete answer 200; an update or delete that matches no row is a 404.
 // If OperationID is not provided, it defaults to "<basePath>-<action>" (e.g. "/api/v1/roles-list").
 func SetupAuthCrudRoutes[T any, C generic.Settable, U, F any, Q generic.Queryable[F]](
 	api huma.API,
@@ -222,20 +224,27 @@ func SetupAuthCrudRoutes[T any, C generic.Settable, U, F any, Q generic.Queryabl
 	// 2. CREATE
 	if isActionAllowed(ActionCreate, allowedRoutes) && !cfg.Create.Disabled {
 		op := huma.Operation{
-			OperationID: resolveOperationID(cfg.Create.OperationID, cfg.BasePath, "create"),
-			Description: cfg.Create.Description,
-			Summary:     cfg.Create.Summary,
-			Method:      http.MethodPost,
-			Path:        cfg.BasePath,
-			Tags:        cfg.Tags,
-			Middlewares: buildMiddlewares(cfg.Create.OperationID, cfg.Create.Middlewares),
+			OperationID:   resolveOperationID(cfg.Create.OperationID, cfg.BasePath, "create"),
+			Description:   cfg.Create.Description,
+			Summary:       cfg.Create.Summary,
+			Method:        http.MethodPost,
+			Path:          cfg.BasePath,
+			Tags:          cfg.Tags,
+			DefaultStatus: http.StatusCreated,
+			Middlewares:   buildMiddlewares(cfg.Create.OperationID, cfg.Create.Middlewares),
 		}
 
 		strat := getEffectiveStrategy(cfg.Create.AuthStrategy, cfg.AuthStrategy)
 		if strat == StrategyNoAuth {
-			huma.Register(api, op, handler.UnAuthCreateOne)
+			huma.Register(api, op, func(ctx context.Context, in *dtos.HumaReqBody[C]) (*dtos.HumaResponse[dtos.GResp[T]], error) {
+				r, err := handler.UnAuthCreateOne(ctx, in)
+				return dtos.WithLocation(r, cfg.BasePath), err
+			})
 		} else {
-			huma.Register(api, op, handler.AuthCreateOne)
+			huma.Register(api, op, func(ctx context.Context, in *dtos.HumaReqBody[C]) (*dtos.HumaResponse[dtos.GResp[T]], error) {
+				r, err := handler.AuthCreateOne(ctx, in)
+				return dtos.WithLocation(r, cfg.BasePath), err
+			})
 		}
 	}
 

@@ -9,6 +9,8 @@ type HumaResponse[T any] struct {
 	Body      T `json:"body" doc:"response Body"`
 	Status    int
 	SetCookie []http.Cookie `header:"Set-Cookie"`
+	// Location is set on 201 responses (see WithLocation); empty is not sent.
+	Location string `header:"Location"`
 }
 
 // HumaReqBody is

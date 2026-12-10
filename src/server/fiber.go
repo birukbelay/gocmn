@@ -1,6 +1,8 @@
 package server
 
 import (
+	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"regexp"
@@ -18,6 +20,7 @@ import (
 	"github.com/gofiber/fiber/v3/middleware/recover"
 	zlog "github.com/rs/zerolog/log"
 
+	"github.com/birukbelay/gocmn/src/httpx"
 	cmn "github.com/birukbelay/gocmn/src/logger"
 	"github.com/birukbelay/gocmn/src/static/styles"
 	"github.com/birukbelay/gocmn/version"
@@ -97,6 +100,7 @@ func CreateFiber(host, port string, opt ServerOpt) *FiberServer {
 		WriteTimeout: durOr(opt.WriteTimeout, defaultWriteTimeout),
 		IdleTimeout:  durOr(opt.IdleTimeout, defaultIdleTimeout),
 		BodyLimit:    bodyLimit,
+		ErrorHandler: problemErrorHandler,
 	})
 
 	app.Use(requestIDMiddleware())
@@ -165,7 +169,9 @@ func (s *FiberServer) SetupHumaDocs() huma.API {
 	config := huma.DefaultConfig("API", version.Version)
 	config.DefaultFormat = "application/json"
 	config.DocsPath = "/"
+	httpx.Configure(&config)
 	humaRouter := humafiber.NewWithGroup(s.Engine, s.Engine, config)
+	humaRouter.UseMiddleware(httpx.Correlate())
 	s.Engine.Get("/docs", ServFiberDoc)
 
 	return humaRouter
@@ -193,19 +199,31 @@ func (s *FiberServer) ListenE() error {
 	return s.Engine.Listen(net.JoinHostPort(s.ServerHost, s.ServerPort))
 }
 
-//=======================  Deprecated
-
-func (s *FiberServer) SetupMiddleware() {
-	// embeddedAssets, err := fs.Sub(EmbedAsset, "public/static/styles")
-	// if err != nil {
-	// 	panic(err)
-	// }
-	// s.Engine.Use(gin.Logger())
-	// s.Engine.Use(gin.Recovery())
-	// s.Engine.Static("/assets", "./public/assets")
-	// s.Engine.Use("/static", filesystem.New(filesystem.Config{
-	// 	Root: http.FS(styles.Embedded),
-	// 	// Root: http.FS(EmbeddedAssets),
-	// 	// PathPrefix: "static",
-	// }))
+// problemErrorHandler renders errors fiber raises outside huma (unknown route
+// 404, 405 with its Allow header, 413, panics recovered as errors) as
+// application/problem+json. 5xx never echoes the error text.
+func problemErrorHandler(c fiber.Ctx, err error) error {
+	status := fiber.StatusInternalServerError
+	msg := ""
+	var fe *fiber.Error
+	if errors.As(err, &fe) {
+		status, msg = fe.Code, fe.Message
+	}
+	var p *httpx.Problem
+	if status >= fiber.StatusInternalServerError {
+		p = httpx.NewError(status, "", err)
+	} else {
+		p = httpx.NewProblem(nil, status, "", msg)
+	}
+	if id, ok := c.Locals(RequestIDKey).(string); ok {
+		p.CorrelationID = id
+	}
+	p.Instance = c.Path()
+	b, merr := json.Marshal(p)
+	if merr != nil {
+		return c.SendStatus(status)
+	}
+	c.Status(status)
+	c.Set(fiber.HeaderContentType, httpx.ProblemContentType)
+	return c.Send(b)
 }

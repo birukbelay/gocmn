@@ -233,7 +233,9 @@ func fromDomain(ctx context.Context, e *errs.Error) *Problem {
 		if e.Kind == errs.KindUnavailable && e.Message != "" {
 			p.Detail = e.Message
 		}
-		LogError(ctx, "request failed", e)
+		if !e.Logged {
+			LogError(ctx, "request failed", e)
+		}
 	}
 	return p
 }

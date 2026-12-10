@@ -20,7 +20,7 @@ func CreateOneWithAssociations[T any, A any](u *gorm.DB, ctx context.Context, cr
 		}
 	}()
 	if err := tx.Error; err != nil {
-		return dtos.InternalErrMS[T](err.Error()), err
+		return dbFail[T](ctx, err)
 	}
 	targetModel := new(T)
 	if err := mapstructure.Decode(createDto, &targetModel); err != nil {
@@ -38,7 +38,7 @@ func CreateOneWithAssociations[T any, A any](u *gorm.DB, ctx context.Context, cr
 	resp := query.Clauses(clause.Returning{}).Create(&targetModel)
 	if resp.Error != nil {
 		tx.Rollback()
-		return dtos.InternalErrMS[T](resp.Error.Error()), resp.Error
+		return dbFail[T](ctx, resp.Error)
 	}
 
 	//TODO how to fix it if the user wants it to be empty
@@ -63,7 +63,7 @@ func CreateOneWithAssociations[T any, A any](u *gorm.DB, ctx context.Context, cr
 	}
 	commit := tx.Commit()
 	if commit.Error != nil {
-		return dtos.InternalErrMS[T](commit.Error.Error()), commit.Error
+		return dbFail[T](ctx, commit.Error)
 	}
 	return dtos.SuccessOkCode[T](*targetModel, respC.UpdateSuccess, resp.RowsAffected), nil
 }
@@ -78,7 +78,7 @@ func UpdateOneWithAssociations[T any, A any](u *gorm.DB, ctx context.Context, fi
 		}
 	}()
 	if err := tx.Error; err != nil {
-		return dtos.InternalErrMS[T](err.Error()), err
+		return dbFail[T](ctx, err)
 	}
 	//=============== Step2: define query for first model
 	result := new(T)
@@ -92,7 +92,7 @@ func UpdateOneWithAssociations[T any, A any](u *gorm.DB, ctx context.Context, fi
 	resp := query.Clauses(clause.Returning{}).Model(&result).Where(filter).Updates(updateDto)
 	if resp.Error != nil {
 		tx.Rollback()
-		return dtos.InternalErrMS[T](resp.Error.Error()), resp.Error
+		return dbFail[T](ctx, resp.Error)
 	}
 	if resp.RowsAffected == 0 {
 		tx.Rollback()
@@ -129,7 +129,7 @@ func UpdateOneWithAssociations[T any, A any](u *gorm.DB, ctx context.Context, fi
 	}
 	commit := tx.Commit()
 	if commit.Error != nil {
-		return dtos.InternalErrMS[T](commit.Error.Error()), commit.Error
+		return dbFail[T](ctx, commit.Error)
 	}
 	return dtos.SuccessOkCode[T](*result, respC.UpdateSuccess, resp.RowsAffected), nil
 }

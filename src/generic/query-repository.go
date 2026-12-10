@@ -53,7 +53,7 @@ func (u *GormRepo[T, D, F]) DbCreateOne(ctx context.Context, body T, options *Op
 	}
 	resp := query.Model(&result).Create(&result)
 	if resp.Error != nil {
-		return dtos.InternalErrMS[T](resp.Error.Error()), resp.Error
+		return dbFail[T](ctx, resp.Error)
 	}
 	return dtos.SuccessCreated(*result, resp.RowsAffected), nil
 }
@@ -72,7 +72,7 @@ func (u *GormRepo[T, D, F]) DbFetchManyWithOffset(ctx context.Context, filter D,
 	//start & end date
 	query, err := addStartEndDate(query, pagi.StartDate, pagi.EndDate)
 	if err != nil {
-		return dtos.PInternalErrS[[]T](err.Error()), err
+		return dbFailP[[]T](ctx, err)
 	}
 
 	//========== .  Authorization & where Queries. ==========
@@ -99,7 +99,7 @@ func (u *GormRepo[T, D, F]) DbFetchManyWithOffset(ctx context.Context, filter D,
 	resp := query.Limit(limit + 1).Offset(page * limit).Find(&lst)
 	if resp.Error != nil {
 		log.Err(resp.Error).Msg("fetch Error")
-		return dtos.PInternalErrS[[]T](resp.Error.Error()), resp.Error
+		return dbFailP[[]T](ctx, resp.Error)
 	}
 	hasMore := false
 	if len(lst) > limit {
@@ -110,7 +110,7 @@ func (u *GormRepo[T, D, F]) DbFetchManyWithOffset(ctx context.Context, filter D,
 	var count int64
 	cnt := query.Count(&count)
 	if cnt.Error != nil {
-		return dtos.PInternalErrS[[]T](cnt.Error.Error()), cnt.Error
+		return dbFailP[[]T](ctx, cnt.Error)
 	}
 
 	return dtos.ReturnOffsetPaginatedS[[]T](lst, count, hasMore, resp.RowsAffected), nil
@@ -135,9 +135,9 @@ func (u *GormRepo[T, D, F]) DbGetOneByID(ctx context.Context, id string, options
 	resp := query.Take(result)
 	if resp.Error != nil {
 		if errors.Is(resp.Error, gorm.ErrRecordNotFound) {
-			return dtos.NotFoundErrS[T](resp.Error.Error()), resp.Error
+			return dbFail[T](ctx, resp.Error)
 		}
-		return dtos.InternalErrMS[T](resp.Error.Error()), resp.Error
+		return dbFail[T](ctx, resp.Error)
 	}
 	return dtos.SuccessCreated(*result, resp.RowsAffected), nil
 }
@@ -159,10 +159,10 @@ func (u *GormRepo[T, D, F]) DbUpdateOneById(ctx context.Context, id string, body
 	}
 	resp := query.Clauses(clause.Returning{}).Model(&result).Where("id = ?", id).Updates(body)
 	if resp.Error != nil {
-		return dtos.InternalErrMS[T](resp.Error.Error()), resp.Error
+		return dbFail[T](ctx, resp.Error)
 	}
 	if resp.RowsAffected == 0 {
-		return dtos.NotModifiedErr[T](respC.NoRecordsUpdated.Msg()), errors.New(respC.NoRecordsUpdated.Msg())
+		return dbNoRows[T](respC.NoRecordsUpdated.Msg())
 	}
 	return dtos.SuccessOkCode(*result, respC.UpdateSuccess, resp.RowsAffected), nil
 }
@@ -186,13 +186,13 @@ func (u *GormRepo[T, D, F]) DbDeleteOneById(ctx context.Context, id string, opti
 
 	if resp.Error != nil {
 		if errors.Is(resp.Error, gorm.ErrRecordNotFound) {
-			return dtos.NotFoundErrS[T](resp.Error.Error()), resp.Error
+			return dbFail[T](ctx, resp.Error)
 		}
 		cmn.ErrorCtx(ctx, "Delete Error", resp, nil)
-		return dtos.NotFoundErrS[T](resp.Error.Error()), resp.Error
+		return dbFail[T](ctx, resp.Error)
 	}
 	if resp.RowsAffected == 0 {
-		return dtos.NotModifiedErr[T]("NO records were deleted"), errors.New("NO records were deleted")
+		return dbNoRows[T]("NO records were deleted")
 	}
 	return dtos.SuccessOkCode(*result, respC.DeleteSuccess, resp.RowsAffected), nil
 }
@@ -217,10 +217,10 @@ func (u *GormRepo[T, D, F]) DbGetOne(ctx context.Context, filter F, options *Opt
 	resp := query.Take(result)
 	if resp.Error != nil {
 		if errors.Is(resp.Error, gorm.ErrRecordNotFound) {
-			return dtos.NotFoundErrS[T](resp.Error.Error()), resp.Error
+			return dbFail[T](ctx, resp.Error)
 		}
 		//cmn.LogTrace("the error is", resp)
-		return dtos.InternalErrMS[T](resp.Error.Error()), resp.Error
+		return dbFail[T](ctx, resp.Error)
 	}
 	return dtos.SuccessCreated(*result, resp.RowsAffected), nil
 }
@@ -247,7 +247,7 @@ func (u *GormRepo[T, D, F]) DbCount(ctx context.Context, filter F, options *Opt)
 	cntQuery = AddNotInQueries(cntQuery, options)
 	cnt := cntQuery.Model(mdl).Where(filter).Count(&count)
 	if cnt.Error != nil {
-		return dtos.InternalErrMS[int64](cnt.Error.Error()), cnt.Error
+		return dbFail[int64](ctx, cnt.Error)
 	}
 	return dtos.SuccessCreated(count, cnt.RowsAffected), nil
 }

@@ -64,6 +64,10 @@ type Error struct {
 	// RetryAfter, when positive, tells clients how long to wait before retrying
 	// (rendered as a Retry-After header).
 	RetryAfter time.Duration
+
+	// Logged is set once the cause has been logged (with its correlation id), so
+	// the HTTP layer does not log it a second time.
+	Logged bool
 }
 
 // WithRetryAfter sets the retry hint and returns e for chaining.

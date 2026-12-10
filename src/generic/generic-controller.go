@@ -82,11 +82,3 @@ func (uh *IGenericController[T, C, U, F, Q]) DeleteMany(ctx context.Context, fil
 	resp, err := DbDeleteMany[T](uh.GormConn, ctx, filter, &Opt{})
 	return dtos.HumaReturnG(resp, err)
 }
-
-// func (uh *IGenericController[T, C, U, F, Q]) UpdateMany(ctx context.Context, inputs *struct {
-// 	Q    F
-// 	Body U
-// }) (*dtos.HumaResponse[dtos.GResp[int64]], error) {
-// 	resp, err := DbUpdateMany[T](uh.GormConn, ctx, inputs.Q, inputs.Body, &Opt{})
-// 	return dtos.HumaReturnG(resp, err)
-// }
