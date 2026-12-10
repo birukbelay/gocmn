@@ -4,7 +4,7 @@ Branch: release/v1.2.0 (not pushed, not tagged). Builds on v1.1.47 (report-12-10
 
 ## Commits
 - 37ac9b7 feat(errs,pgerr): typed errors, SQLSTATE translation
-- (next) feat(httpx): problem+json, correlation, Omittable, Link/ETag helpers
+- df7beaf feat(httpx): problem+json, correlation, Omittable, Link/ETag helpers
 - 3bcb680 feat(generic,dtos,server)!: CRUD status codes, problem errors, PATCH controller, removals
 - 1889bc1 feat(middleware)!: 401/403/503 with Bearer challenge and problem codes
 - 27a5a6f fix(generic): validate cursor order column
