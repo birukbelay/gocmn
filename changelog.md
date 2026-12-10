@@ -29,3 +29,25 @@
 ## 1.1.42
 - added middleware functions that use generic access verification and revocation
 - added generic routes setup function with auth strategy and enabled routes
+## 1.1.47
+
+No breaking API changes. Security and hardening release.
+
+- crypto: bcrypt uses `DefaultCost` (old hashes still verify); `util.GenerateRandomString` uses `crypto/rand`.
+- db: `NewGormDb` no longer logs the DSN/password; new `NewGormDbE` returns errors; pool settings
+  (`SQL_MAX_OPEN_CONNS`, `SQL_MAX_IDLE_CONNS`, `SQL_CONN_MAX_LIFETIME_SEC`, `SQL_CONN_MAX_IDLE_TIME_SEC`,
+  zero = default), ping on connect, UTC `NowFunc`, quoted Postgres DSN.
+- upload: `SafeJoin`/`UploadPath` stop path traversal on disk storage; sniffed content-type allowlist
+  (HTML/SVG blocked, opt in with `AllowContentTypes`); size enforced on bytes read; empty/short file
+  detection fixed; file rewound after sniffing.
+- pagination: `GetPagiValues` clamps limit to 1..100 and page >= 1, honours `AllowedSort`, validates
+  sort column and direction.
+- generic: a half-set `AuthKey`/`AuthVal` now fails the query with `ErrAuthScopeIncomplete` instead of
+  dropping tenant scoping.
+- server: fiber timeouts, body limit, security headers, `X-Request-ID`, no credentials with `*` CORS,
+  `/version` no longer returns CORS origins, `ListenE()` (fiber, gin); gin no longer forces debug mode.
+- middleware: a failing revocation check now rejects the request (fail closed).
+- email: CR/LF stripped from SMTP headers, RFC 2047 subjects, dial timeout.
+- new: `src/server/ratelimit` opt-in rate limiter (429, `Retry-After`, `RateLimit-*` headers).
+- docs: `ARCHITECTURE.md`.
+- Behaviour notes: uploads of types outside the allowlist are now rejected; `GetPagiValues` caps limit at 100.
