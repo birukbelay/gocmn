@@ -107,4 +107,3 @@ func (u *CloudinaryUpload) GetPresignedDownloadURL(key string, expiry time.Durat
 func (u *CloudinaryUpload) CheckFileExists(key string) (bool, *upload.FileMetadata, error) {
 	return false, nil, fmt.Errorf("CheckFileExists not supported for cloudinary")
 }
-

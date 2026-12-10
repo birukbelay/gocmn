@@ -72,5 +72,3 @@ type LocalUpload struct {
 func NewDidkUploader(conf *conf.S3Config) upload.FileUploadInterface {
 	return LocalUpload{}
 }
-
-

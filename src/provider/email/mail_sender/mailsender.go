@@ -1,7 +1,5 @@
 package mailsender
 
-type MailSendr struct{
+type MailSendr struct {
 	ApiKey string
 }
-
-

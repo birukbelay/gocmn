@@ -11,8 +11,6 @@ const (
 )
 const ApiV1 = "/api/v1"
 
-
-
 type OperationId string
 
 func (o OperationId) Str() string {

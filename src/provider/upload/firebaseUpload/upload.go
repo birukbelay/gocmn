@@ -152,4 +152,3 @@ func (f *FirebaseUpload) CheckFileExists(key string) (bool, *upload.FileMetadata
 	}
 	return true, meta, nil
 }
-

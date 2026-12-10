@@ -72,9 +72,8 @@ func SuccessCreated[T any](item T, rowsAffected int64) GResp[T] {
 	}
 }
 
-
 // SuccessCreated `PARAM: item, rowsaffected`   , mostly we dont need code for sucess `P!`
-func SuccessCreatedCode[T any](item T, code resp_const.RespCode,rowsAffected int64) GResp[T] {
+func SuccessCreatedCode[T any](item T, code resp_const.RespCode, rowsAffected int64) GResp[T] {
 	return GResp[T]{
 		Status:       http.StatusCreated,
 		Code:         code,
@@ -83,7 +82,6 @@ func SuccessCreatedCode[T any](item T, code resp_const.RespCode,rowsAffected int
 		RowsAffected: rowsAffected,
 	}
 }
-
 
 // SuccessOkCode used for  getOne, create, update & delete success, `Param: item,code, rowsaffected`
 func SuccessOkCode[T any](item T, code resp_const.RespCode, rowsAffected int64) GResp[T] {

@@ -163,8 +163,6 @@ func (s *SocketIOService) LeaveRoom(userID string, roomName SocketRoom) error {
 //
 //=========
 
-
-
 // GetRoomSockets returns all socket IDs in a room
 func (s *SocketIOService) GetRoomSockets(roomName SocketRoom) []soc.SocketId {
 	socketIDs := make([]soc.SocketId, 0)

@@ -39,7 +39,6 @@ func (s *SocketIOService) GetSocketPtr(userID string) (*soc.Socket, bool) {
 	return socketID, exists
 }
 
-
 // EmitToUser sends an event to a specific user
 func (s *SocketIOService) EmitToUser(userID, event string, data interface{}) error {
 	s.mutex.RLock()
@@ -134,8 +133,6 @@ func (s *SocketIOService) GetOnlineCount() int {
 	defer s.mutex.RUnlock()
 	return len(s.userSockets)
 }
-
-
 
 // HasActiveConnections returns whether there are any connections
 func (s *SocketIOService) HasActiveConnections() bool {

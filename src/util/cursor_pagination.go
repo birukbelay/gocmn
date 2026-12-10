@@ -12,8 +12,8 @@ import (
 	"golang.org/x/text/cases"
 	"golang.org/x/text/language"
 
-	cmn "github.com/birukbelay/gocmn/src/logger"
 	"github.com/birukbelay/gocmn/src/dtos"
+	cmn "github.com/birukbelay/gocmn/src/logger"
 )
 
 func GetFieldValue(obj interface{}, fieldName string) (fieldValue string, error error) {

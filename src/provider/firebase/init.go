@@ -48,4 +48,3 @@ func InitFirebaseWithServAccPath(serviceAccountPath string) (*FirebaseServ, erro
 	log.Println("Firebase and FCM initialized successfully")
 	return &FirebaseServ{FirebaseApp: LocFirebaseApp, FCMClient: FCMClient}, nil
 }
-

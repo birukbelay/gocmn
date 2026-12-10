@@ -24,7 +24,7 @@ type SocketIOService struct {
 	userSockets    map[string]socket.SocketId // userID -> socketID @depricated, not much useful
 	userSocketPtrs map[string]*socket.Socket  // userID -> socket
 	//
-	socketUserID   map[socket.SocketId]string // socketId -> userID
+	socketUserID map[socket.SocketId]string // socketId -> userID
 
 	// Namespace tracking for companies
 	namespaceUsers      map[string]map[string]socket.SocketId // companyID -> userID -> socketID

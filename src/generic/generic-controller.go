@@ -27,7 +27,7 @@ func NewGenericController[T, C, U, F any, Q Queryable[F]](db *gorm.DB) *IGeneric
 
 func (uh *IGenericController[T, C, U, F, Q]) OffsetPaginated(ctx context.Context, query *Q) (*dtos.HumaResponse[dtos.PResp[[]T]], error) {
 	val := *query
-	filter, pagi,opt := val.GetFilter()
+	filter, pagi, opt := val.GetFilter()
 	// filter.PaginationInput.Select = selectedFields
 	// filter.PaginationInput.SortBy = sort
 	resp, err := DbFetchManyWithOffset[T](uh.GormConn, ctx, filter, pagi, opt)
@@ -35,7 +35,7 @@ func (uh *IGenericController[T, C, U, F, Q]) OffsetPaginated(ctx context.Context
 }
 func (uh *IGenericController[T, C, U, F, Q]) CursorPaginated(ctx context.Context, query *Q) (*dtos.HumaResponse[dtos.PResp[[]T]], error) {
 	val := *query
-	filter, pagi,opt := val.GetFilter()
+	filter, pagi, opt := val.GetFilter()
 	// filter.PaginationInput.Select = selectedFields
 	// filter.PaginationInput.SortBy = sort
 	resp, err := DbFetchManyWithCursor[T](uh.GormConn, ctx, filter, pagi, opt)

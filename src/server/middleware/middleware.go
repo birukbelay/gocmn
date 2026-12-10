@@ -142,8 +142,6 @@ func (m *AuthMiddleware) Authorize(operationID consts.OperationId, allowedRoles 
 func (m *AuthMiddleware) AuthorizeOrg(operationID consts.OperationId, allowedRoles []string) func(huma.Context, func(huma.Context)) {
 	return func(ctx huma.Context, next func(huma.Context)) {
 
-
-		
 		claimsVal := ctx.Context().Value(consts.CtxClaims.Str())
 		claims, ok := claimsVal.(crypto.CustomClaims)
 		if !ok {
@@ -151,7 +149,7 @@ func (m *AuthMiddleware) AuthorizeOrg(operationID consts.OperationId, allowedRol
 			_, _ = ctx.BodyWriter().Write([]byte("Not Authorized"))
 			return
 		}
-		if claims.CompanyId==""|| claims.OrgRole==""|| claims.UserId==""{
+		if claims.CompanyId == "" || claims.OrgRole == "" || claims.UserId == "" {
 			ctx.SetStatus(http.StatusUnauthorized)
 			_, _ = ctx.BodyWriter().Write([]byte("Not Authorized"))
 			return

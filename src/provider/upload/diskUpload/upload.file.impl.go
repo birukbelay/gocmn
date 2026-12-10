@@ -111,4 +111,3 @@ func (u LocalUpload) CheckFileExists(key string) (bool, *upload.FileMetadata, er
 	}
 	return true, meta, nil
 }
-

@@ -69,4 +69,3 @@ func InternalErrMS[T any](message string) GResp[T] {
 		//Item:         item,
 	}
 }
-

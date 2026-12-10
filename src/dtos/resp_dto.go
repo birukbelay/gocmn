@@ -5,7 +5,7 @@ import (
 )
 
 type PResp[T any] struct {
-	Body       T      `json:"body"`
+	Body         T     `json:"body"`
 	Status       int   `json:"status,omitempty"`
 	RowsAffected int64 `json:"rows_affected"`
 	Count        int64 `json:"count,omitempty"`
