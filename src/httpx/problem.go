@@ -21,6 +21,8 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -99,6 +101,27 @@ func RetryAfter(d time.Duration) string {
 	return strconv.Itoa(s)
 }
 
+// problemTypeBase is the URI prefix of problem types (see SetProblemTypeBase); nil or "" means about:blank.
+var problemTypeBase atomic.Pointer[string]
+
+// SetProblemTypeBase makes every problem's `type` a URI per code (RFC 9457 section 3.1.1):
+// base + code, e.g. SetProblemTypeBase("https://api.example.com/problems/") gives
+// "https://api.example.com/problems/not_found". Point it at pages that document each code.
+// An empty base restores the default "about:blank". Process-wide; call it once at startup.
+func SetProblemTypeBase(base string) {
+	base = strings.TrimSpace(base)
+	problemTypeBase.Store(&base)
+}
+
+// ProblemType returns the `type` URI of code: base + code when SetProblemTypeBase was given a
+// base, else "about:blank".
+func ProblemType(code string) string {
+	if b := problemTypeBase.Load(); b != nil && *b != "" && code != "" {
+		return *b + code
+	}
+	return "about:blank"
+}
+
 // NewProblem builds a problem with an explicit status. An empty code is derived
 // from the status.
 func NewProblem(ctx context.Context, status int, code, detail string) *Problem {
@@ -106,7 +129,7 @@ func NewProblem(ctx context.Context, status int, code, detail string) *Problem {
 		code = CodeForStatus(status)
 	}
 	return &Problem{
-		Type: "about:blank", Title: http.StatusText(status), Status: status,
+		Type: ProblemType(code), Title: http.StatusText(status), Status: status,
 		Detail: detail, Code: code, CorrelationID: CorrelationID(ctx),
 	}
 }

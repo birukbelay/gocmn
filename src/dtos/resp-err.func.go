@@ -23,7 +23,7 @@ func BadReqM[T any](errorMessage string) GResp[T] {
 		Status: http.StatusBadRequest,
 		Code:   resp_const.BadRequest,
 		Error:  errorMessage,
-		Ok:     false,
+		Ok:     Ptr(false),
 	}
 }
 func BadReqC[T any](code resp_const.RespCode) GResp[T] {

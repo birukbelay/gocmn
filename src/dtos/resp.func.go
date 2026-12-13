@@ -12,9 +12,9 @@ func ReturnOffsetPaginatedS[T any](item T, count int64, hasMore bool, rowsAffect
 		Code:         resp_const.Success,
 		Message:      resp_const.Success.ToStr(),
 		Body:         item,
-		Count:        count,
-		HasMore:      hasMore,
-		RowsAffected: rowsAffected,
+		Count:        Ptr(count),
+		HasMore:      Ptr(hasMore),
+		RowsAffected: Ptr(rowsAffected),
 	}
 }
 func ReturnCursorPaginatedS[T any](item T, cursor CursorStruct, count int64, rowsAffected int64) PResp[T] {
@@ -23,12 +23,12 @@ func ReturnCursorPaginatedS[T any](item T, cursor CursorStruct, count int64, row
 		Code:         resp_const.Success,
 		Message:      resp_const.Success.ToStr(),
 		Body:         item,
-		Count:        count,
+		Count:        Ptr(count),
 		NextCursor:   cursor.NextCursor,
 		PrevCursor:   cursor.PrevCursor,
-		HasMore:      cursor.HasMore,
-		HasPrev:      cursor.HasPrev,
-		RowsAffected: rowsAffected,
+		HasMore:      Ptr(cursor.HasMore),
+		HasPrev:      Ptr(cursor.HasPrev),
+		RowsAffected: Ptr(rowsAffected),
 	}
 }
 
@@ -68,7 +68,7 @@ func SuccessCreated[T any](item T, rowsAffected int64) GResp[T] {
 		Code:         resp_const.Success,
 		Message:      "success",
 		Body:         item,
-		RowsAffected: rowsAffected,
+		RowsAffected: Ptr(rowsAffected),
 	}
 }
 
@@ -79,7 +79,7 @@ func SuccessCreatedCode[T any](item T, code resp_const.RespCode, rowsAffected in
 		Code:         code,
 		Message:      code.Msg(),
 		Body:         item,
-		RowsAffected: rowsAffected,
+		RowsAffected: Ptr(rowsAffected),
 	}
 }
 
@@ -90,7 +90,7 @@ func SuccessOkCode[T any](item T, code resp_const.RespCode, rowsAffected int64) 
 		Code:         code,
 		Message:      code.Msg(),
 		Body:         item,
-		RowsAffected: rowsAffected,
+		RowsAffected: Ptr(rowsAffected),
 	}
 }
 
@@ -101,8 +101,12 @@ func FetchSuccessWithCountS[T any](item T, message string, rowsAffected, count i
 		Code:         resp_const.Success,
 		Message:      message,
 		Body:         item,
-		RowsAffected: rowsAffected,
-		Count:        count,
+		RowsAffected: Ptr(rowsAffected),
+		Count:        Ptr(count),
 	}
 
 }
+
+// Ptr returns a pointer to v, for the optional metadata fields of GResp and PResp
+// (dtos.Ptr(int64(0)) sends "count": 0; nil leaves the field out).
+func Ptr[T any](v T) *T { return &v }

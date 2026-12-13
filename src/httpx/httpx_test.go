@@ -173,21 +173,73 @@ func TestConditional(t *testing.T) {
 	if !strings.HasPrefix(et, `W/"`) || et != httpx.WeakETag(ts, 3) || et == httpx.WeakETag(ts, 4) {
 		t.Fatalf("etag %s", et)
 	}
+	st := httpx.StrongETag(ts, 3)
+	if st != `"100000000005-3"` {
+		t.Fatalf("strong etag %s", st)
+	}
 	ctx := context.Background()
-	if httpx.CheckIfMatch(ctx, "", et) != nil || httpx.CheckIfMatch(ctx, et, et) != nil || httpx.CheckIfMatch(ctx, "*", et) != nil {
+	// If-Match is strong (RFC 9110 13.1.1): the same strong tag and "*" pass
+	if httpx.CheckIfMatch(ctx, "", st) != nil || httpx.CheckIfMatch(ctx, st, st) != nil || httpx.CheckIfMatch(ctx, "*", st) != nil ||
+		httpx.CheckIfMatch(ctx, `"x", `+st, st) != nil {
 		t.Fatal("should pass")
 	}
-	err := httpx.CheckIfMatch(ctx, `W/"nope"`, et)
 	var p *httpx.Problem
-	if !errors.As(err, &p) || p.Status != 412 || p.Code != "precondition_failed" {
-		t.Fatalf("%v", err)
+	// a weak tag never matches under strong comparison, even when it names the same version
+	for _, h := range []string{`W/"nope"`, "W/" + st, et} {
+		err := httpx.CheckIfMatch(ctx, h, st)
+		if !errors.As(err, &p) || p.Status != 412 || p.Code != "precondition_failed" {
+			t.Fatalf("If-Match %s: %v", h, err)
+		}
 	}
-	err = httpx.CheckIfNoneMatch(ctx, `"x", `+et, et)
+	// a weak current tag can never satisfy If-Match (except an empty header)
+	if err := httpx.CheckIfMatch(ctx, et, et); !errors.As(err, &p) || p.Status != 412 {
+		t.Fatalf("weak current: %v", err)
+	}
+	// "*" needs an existing representation
+	if err := httpx.CheckIfMatch(ctx, "*", ""); !errors.As(err, &p) || p.Status != 412 {
+		t.Fatalf("* without representation: %v", err)
+	}
+	// If-None-Match is weak: weak and strong forms of the same tag match
+	err := httpx.CheckIfNoneMatch(ctx, `"x", `+et, et)
 	if !errors.As(err, &p) || p.Status != 304 {
 		t.Fatalf("%v", err)
 	}
+	if err := httpx.CheckIfNoneMatch(ctx, "W/"+st, st); !errors.As(err, &p) || p.Status != 304 {
+		t.Fatalf("weak If-None-Match vs strong tag: %v", err)
+	}
 	if httpx.CheckIfNoneMatch(ctx, `"x"`, et) != nil || httpx.CheckIfNoneMatch(ctx, "", et) != nil {
 		t.Fatal("should not match")
+	}
+	// tags round-trip
+	for _, tag := range []string{st, et} {
+		at, v, ok := httpx.ParseETag(tag)
+		if !ok || !at.Equal(ts) || v != 3 {
+			t.Fatalf("ParseETag(%s) = %v %d %v", tag, at, v, ok)
+		}
+	}
+	for _, bad := range []string{"", `"abc"`, `"1-2`, "1-2", `"1"`} {
+		if _, _, ok := httpx.ParseETag(bad); ok {
+			t.Fatalf("ParseETag(%q) should fail", bad)
+		}
+	}
+}
+
+func TestProblemTypeBase(t *testing.T) {
+	t.Cleanup(func() { httpx.SetProblemTypeBase("") })
+	ctx := context.Background()
+	if p := httpx.NewProblem(ctx, 404, "", ""); p.Type != "about:blank" {
+		t.Fatalf("default type %q", p.Type)
+	}
+	httpx.SetProblemTypeBase("https://api.example.com/problems/")
+	if p := httpx.NewProblem(ctx, 404, "", ""); p.Type != "https://api.example.com/problems/not_found" {
+		t.Fatalf("type %q", p.Type)
+	}
+	if got := httpx.ProblemType("auth.forbidden"); got != "https://api.example.com/problems/auth.forbidden" {
+		t.Fatalf("ProblemType %q", got)
+	}
+	httpx.SetProblemTypeBase("")
+	if p := httpx.NewProblem(ctx, 409, "conflict", ""); p.Type != "about:blank" {
+		t.Fatalf("reset type %q", p.Type)
 	}
 }
 
@@ -202,5 +254,48 @@ func TestLocation(t *testing.T) {
 		if got := httpx.Location(in[0], in[1]); got != want {
 			t.Errorf("Location(%q,%q)=%q want %q", in[0], in[1], got, want)
 		}
+	}
+}
+
+type mergeIn struct {
+	Body struct {
+		Name httpx.Omittable[string] `json:"name,omitempty"`
+	}
+}
+
+// TestMergePatchMediaType: Configure accepts application/merge-patch+json (RFC 7396), documents it on
+// PATCH operations, and still answers 415 for an unknown media type.
+func TestMergePatchMediaType(t *testing.T) {
+	cfg := huma.DefaultConfig("t", "1")
+	httpx.Configure(&cfg)
+	if _, shared := huma.DefaultFormats[httpx.MergePatchContentType]; shared {
+		t.Fatal("Configure must not mutate huma.DefaultFormats")
+	}
+	_, api := humatest.New(t, cfg)
+	huma.Register(api, huma.Operation{Method: http.MethodPatch, Path: "/things/{id}"}, func(ctx context.Context, in *struct {
+		ID string `path:"id"`
+		mergeIn
+	}) (*out, error) {
+		o := &out{}
+		o.Body.OK = in.Body.Name.Present() && in.Body.Name.Value == "x"
+		return o, nil
+	})
+
+	// Step 1: the merge-patch body is decoded like JSON
+	resp := api.Patch("/things/1", "Content-Type: application/merge-patch+json", strings.NewReader(`{"name":"x"}`))
+	if resp.Code != 200 || !strings.Contains(resp.Body.String(), `"ok":true`) {
+		t.Fatalf("merge-patch: %d %s", resp.Code, resp.Body.String())
+	}
+	// Step 2: plain JSON still works; an unknown media type is a 415 problem
+	if resp := api.Patch("/things/1", "Content-Type: application/json", strings.NewReader(`{"name":"x"}`)); resp.Code != 200 {
+		t.Fatalf("json: %d %s", resp.Code, resp.Body.String())
+	}
+	if resp := api.Patch("/things/1", "Content-Type: text/plain", strings.NewReader(`name=x`)); resp.Code != 415 {
+		t.Fatalf("text/plain: %d %s", resp.Code, resp.Body.String())
+	}
+	// Step 3: the OpenAPI document lists both media types on the PATCH
+	op := api.OpenAPI().Paths["/things/{id}"].Patch
+	if op == nil || op.RequestBody == nil || op.RequestBody.Content[httpx.MergePatchContentType] == nil || op.RequestBody.Content["application/json"] == nil {
+		t.Fatalf("PATCH request body content: %+v", op.RequestBody)
 	}
 }

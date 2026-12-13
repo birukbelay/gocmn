@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
@@ -125,7 +126,7 @@ func TestPatchController(t *testing.T) {
 
 	var body gPatch
 	_ = json.Unmarshal([]byte(`{"flag":false,"note":null}`), &body)
-	r, err := c.UpdateOneById(ctx, &dtos.HumaReqBodyId[gPatch]{ID: "1", Body: body})
+	r, err := c.UpdateOneById(ctx, &dtos.HumaReqBodyIdIfMatch[gPatch]{ID: "1", Body: body})
 	if err != nil || r.Status != 200 {
 		t.Fatalf("patch %v", err)
 	}
@@ -137,13 +138,13 @@ func TestPatchController(t *testing.T) {
 
 	var empty gPatch
 	_ = json.Unmarshal([]byte(`{}`), &empty)
-	_, err = c.UpdateOneById(ctx, &dtos.HumaReqBodyId[gPatch]{ID: "1", Body: empty})
+	_, err = c.UpdateOneById(ctx, &dtos.HumaReqBodyIdIfMatch[gPatch]{ID: "1", Body: empty})
 	var p *httpx.Problem
 	if !errors.As(err, &p) || p.Status != 400 || p.Code != "empty_patch" {
 		t.Fatalf("empty body: %v", err)
 	}
 
-	_, err = c.UpdateOneById(ctx, &dtos.HumaReqBodyId[gPatch]{ID: "zzz", Body: body})
+	_, err = c.UpdateOneById(ctx, &dtos.HumaReqBodyIdIfMatch[gPatch]{ID: "zzz", Body: body})
 	if !errors.As(err, &p) || p.Status != 404 {
 		t.Fatalf("missing: %v", err)
 	}
@@ -172,5 +173,65 @@ func TestCursorColumnIsValidated(t *testing.T) {
 	ok := util.EncodeCursor("created_at", "2020-01-01", "1", true)
 	if _, _, _, err := CreateCursorQuery(db, ok, "created_at desc", "desc"); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// TestPatchControllerConditional covers RFC 9110 conditional requests on PatchController:
+// strong ETag on read and write, 304 on If-None-Match, 412 on a stale or weak If-Match.
+func TestPatchControllerConditional(t *testing.T) {
+	// Step 1: a UTC clock, so SQLite's text timestamps compare like Postgres timestamptz
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{TranslateError: true, NowFunc: func() time.Time { return time.Now().UTC() }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.AutoMigrate(&gItem{}); err != nil {
+		t.Fatal(err)
+	}
+	db.Create(&gItem{Base: base.Base{ID: "1"}, Name: "a"})
+	c := NewPatchController[gItem, gItem, gPatch, gFilter, gQuery](db)
+	ctx := context.Background()
+	var p *httpx.Problem
+	patch := func(raw string) gPatch {
+		var b gPatch
+		_ = json.Unmarshal([]byte(raw), &b)
+		return b
+	}
+
+	// Step 2: GET returns a strong tag; If-None-Match with it is a 304
+	r, err := c.GetOneById(ctx, &dtos.HumaInputIdConditional{ID: "1"})
+	if err != nil || r.ETag == "" || strings.HasPrefix(r.ETag, "W/") {
+		t.Fatalf("get: %v etag %q", err, r.ETag)
+	}
+	tag := r.ETag
+	if _, err := c.GetOneById(ctx, &dtos.HumaInputIdConditional{ID: "1", IfNoneMatch: tag}); !errors.As(err, &p) || p.Status != 304 {
+		t.Fatalf("If-None-Match: %v", err)
+	}
+
+	// Step 3: PATCH with the current tag succeeds and returns a new tag
+	r, err = c.UpdateOneById(ctx, &dtos.HumaReqBodyIdIfMatch[gPatch]{ID: "1", IfMatch: tag, Body: patch(`{"flag":true}`)})
+	if err != nil || r.ETag == "" || r.ETag == tag {
+		t.Fatalf("conditional patch: %v old %q new %q", err, tag, r.ETag)
+	}
+	fresh := r.ETag
+
+	// Step 4: the old tag, a weak tag and a foreign tag are all refused with 412; the row is unchanged
+	for _, h := range []string{tag, "W/" + fresh, `"not-ours"`} {
+		_, err = c.UpdateOneById(ctx, &dtos.HumaReqBodyIdIfMatch[gPatch]{ID: "1", IfMatch: h, Body: patch(`{"flag":false}`)})
+		if !errors.As(err, &p) || p.Status != 412 || p.Code != "precondition_failed" {
+			t.Fatalf("If-Match %s: %v", h, err)
+		}
+	}
+	var got gItem
+	db.First(&got, "id = ?", "1")
+	if !got.Flag {
+		t.Fatal("a refused PATCH changed the row")
+	}
+
+	// Step 5: a missing row is still 404, and "*" behaves like no precondition
+	if _, err = c.UpdateOneById(ctx, &dtos.HumaReqBodyIdIfMatch[gPatch]{ID: "zzz", IfMatch: fresh, Body: patch(`{"flag":false}`)}); !errors.As(err, &p) || p.Status != 404 {
+		t.Fatalf("missing row: %v", err)
+	}
+	if _, err = c.UpdateOneById(ctx, &dtos.HumaReqBodyIdIfMatch[gPatch]{ID: "1", IfMatch: "*", Body: patch(`{"flag":false}`)}); err != nil {
+		t.Fatalf("If-Match *: %v", err)
 	}
 }

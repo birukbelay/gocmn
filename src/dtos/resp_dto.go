@@ -4,13 +4,16 @@ import (
 	"github.com/birukbelay/gocmn/src/resp_const"
 )
 
+// PResp is the paginated response envelope. The int and bool metadata fields are pointers so that
+// "not set" (nil: left out of the JSON) is different from a real 0 or false (sent as 0 / false):
+// a page with no rows answers "count": 0, a last page answers "has_more": false.
 type PResp[T any] struct {
-	Body         T     `json:"body"`
-	Status       int   `json:"status,omitempty"`
-	RowsAffected int64 `json:"rows_affected"`
-	Count        int64 `json:"count,omitempty"`
-	HasMore      bool  `json:"has_more"`
-	HasPrev      bool  `json:"has_prev"`
+	Body         T      `json:"body"`
+	Status       int    `json:"status,omitempty"`
+	RowsAffected *int64 `json:"rows_affected,omitempty"`
+	Count        *int64 `json:"count,omitempty"`
+	HasMore      *bool  `json:"has_more,omitempty"`
+	HasPrev      *bool  `json:"has_prev,omitempty"`
 
 	//messages
 	Code    resp_const.RespCode `json:"code,omitempty"`
@@ -20,13 +23,16 @@ type PResp[T any] struct {
 	NextCursor string `json:"next_cursor,omitempty"`
 	PrevCursor string `json:"prev_cursor,omitempty"`
 }
+
+// GResp is the single-resource response envelope. Like PResp, its int and bool metadata fields are
+// pointers: nil is left out of the JSON, a set 0 / false is sent.
 type GResp[T any] struct {
-	Body         T     `json:"body"`
-	Status       int   `json:"status,omitempty"`
-	RowsAffected int64 `json:"rows_affected"`
-	Count        int64 `json:"count"`
-	HasMore      bool  `json:"has_more"`
-	HasPrev      bool  `json:"has_prev"`
+	Body         T      `json:"body"`
+	Status       int    `json:"status,omitempty"`
+	RowsAffected *int64 `json:"rows_affected,omitempty"`
+	Count        *int64 `json:"count,omitempty"`
+	HasMore      *bool  `json:"has_more,omitempty"`
+	HasPrev      *bool  `json:"has_prev,omitempty"`
 
 	Code    resp_const.RespCode `json:"code,omitempty"`
 	Message string              `json:"message,omitempty"`
@@ -35,8 +41,10 @@ type GResp[T any] struct {
 	//cursors
 	NextCursor string `json:"next_cursor,omitempty"`
 	PrevCursor string `json:"prev_cursor,omitempty"`
-	Ok         bool   `json:"ok,omitempty"`
+	Ok         *bool  `json:"ok,omitempty"`
 }
+
+// CursorStruct is the internal result of cursor pagination, copied into PResp (never sent as is).
 type CursorStruct struct {
 	NextCursor string `json:"next_cursor"`
 	PrevCursor string `json:"prev_cursor"`

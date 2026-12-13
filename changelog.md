@@ -142,3 +142,52 @@ No breaking API changes. Security and hardening release.
    for the `Link` header; `httpx.WeakETag(updatedAt, version)` with `CheckIfMatch`/`CheckIfNoneMatch`
    for 412/304. The existing `dtos.PResp` envelope is unchanged.
 
+
+## 1.3.0
+
+RFC 7396 merge patch, RFC 9110 conditional PATCH (strong ETags, `If-Match`, `If-None-Match`), RFC 9457
+problem type URIs, and pointer metadata fields in `GResp`/`PResp`. The larger redesign that follows is
+planned in `_docs/design/v1/`.
+
+### BREAKING
+
+- **`generic.PatchController` speaks conditional requests.** `UpdateOneById` now takes
+  `*dtos.HumaReqBodyIdIfMatch[U]` (was `*dtos.HumaReqBodyId[U]`) and `GetOneById` is overridden with
+  `*dtos.HumaInputIdConditional`. Handlers registered with `huma.Register(api, op, c.UpdateOneById)` keep
+  compiling; code that calls them directly or wraps them with a fixed input type must switch to the new types.
+  Both add optional headers (`If-Match`, `If-None-Match`) to the OpenAPI document.
+- **`httpx.CheckIfMatch` uses strong comparison** (RFC 9110 section 13.1.1): a weak tag (`W/"..."`) never
+  matches, and `"*"` needs an existing representation. Issue tags for If-Match with the new `StrongETag`.
+- **`dtos.GResp` / `PResp` metadata fields are pointers.** `RowsAffected` and `Count` are `*int64`, `HasMore`,
+  `HasPrev` and `GResp.Ok` are `*bool`, all `omitempty`. nil (not set) is left out of the JSON; a set `0` or
+  `false` is still sent, so a real "count": 0 or "has_more": false never disappears. The `dtos` constructors
+  (`ReturnOffsetPaginatedS`, `ReturnCursorPaginatedS`, `SuccessOkCode`, `SuccessCreated`, ...) keep their
+  value parameters and set the pointers. Code that builds or reads these fields directly must use pointers:
+  `dtos.Ptr(total)` (new helper) to set, a nil check to read. The OpenAPI schemas mark the fields optional.
+  `CursorStruct` (internal) keeps plain values. `body` is unchanged (an empty list is still `[]`).
+- **`dtos.HumaResponse` has an `ETag` header field** (empty is not sent). Every operation's OpenAPI response
+  now documents an optional `ETag` header: regenerate committed OpenAPI documents.
+
+### Added
+
+- `httpx.Configure` accepts `application/merge-patch+json` (RFC 7396) request bodies, decoded as JSON, and
+  documents that media type on every PATCH operation next to `application/json` (`httpx.MergePatchContentType`).
+  It no longer shares (or mutates) `huma.DefaultFormats`. Unknown media types still answer 415.
+- `httpx.SetProblemTypeBase(base)` / `httpx.ProblemType(code)`: problem `type` becomes `base + code`
+  (RFC 9457 section 3.1.1) instead of `about:blank`. Default unchanged.
+- `httpx.StrongETag(updatedAt, version)` and `httpx.ParseETag(tag)` (reads strong and weak tags back).
+- `generic.PatchController`: strong `ETag` from the model's `UpdatedAt` on GET and PATCH; `If-None-Match`
+  answers 304; `If-Match` (one tag or a list) is part of the UPDATE's `WHERE`, so a stale tag answers 412
+  without a race, a missing row still 404, `"*"` behaves like no precondition.
+- `dtos.HumaInputIdConditional`, `dtos.HumaReqBodyIdIfMatch[T]`.
+
+### Migrating from 1.2.0
+
+1. Regenerate OpenAPI documents (new optional headers and the merge-patch media type on PATCH).
+2. If you wrap `PatchController.UpdateOneById` / `GetOneById` with your own function types, change their
+   input type to `dtos.HumaReqBodyIdIfMatch[U]` / `dtos.HumaInputIdConditional` (generic wrappers over the
+   input type need no change).
+3. Optional: `httpx.SetProblemTypeBase("https://<your-docs>/problems/")` at startup.
+4. If you call `httpx.CheckIfMatch` with tags from `WeakETag`, switch those to `StrongETag`.
+5. `GResp`/`PResp` literals: `Count: total` becomes `Count: dtos.Ptr(total)` (same for `RowsAffected`,
+   `HasMore`, `HasPrev`, `Ok`); reads of `resp.Count` become `if resp.Count != nil { ... *resp.Count }`.
